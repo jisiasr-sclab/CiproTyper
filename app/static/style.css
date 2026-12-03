@@ -383,3 +383,13 @@ table.rtab.cp1 td.nw{text-align:left}
 .res5 input::placeholder{color:#8993a0;opacity:.65}
 .crit.checkpoint-rule{opacity:1}
 .h-symbol{white-space:nowrap}
+
+#t-interactions .t-controls{display:grid;grid-template-columns:1.2fr 1fr;gap:12px 20px;margin:16px 0}
+#t-interactions .bridge-figure{margin:0}
+@media(max-width:860px){#t-interactions .t-controls{grid-template-columns:1fr}}
+#presult{--muted:var(--ink)}
+#presult .crit.dim,#presult .rl small{opacity:1}
+@media(prefers-reduced-motion:no-preference){
+  #presult :is(.rl.hit,.rchip.hit){animation-name:result-residue-pulse}
+  @keyframes result-residue-pulse{50%{transform:scale(1.08)}}
+}

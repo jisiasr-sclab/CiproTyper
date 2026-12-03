@@ -298,7 +298,7 @@ function whyBlock(p) {
     <p class="small"><a class="calc-link" href="#/calc?r=${esc(res)}">How is this calculated?</a> &nbsp; <a class="calc-link" href="#/calc?r=${esc(res)}&s=cutoff">Why a cutoff of ${f3(hy.cutoff)}?</a></p></div>` : "";
   let h = `<h3>${heading}</h3>${referenceNote}<p class="muted small">Highlighted is what applies to this sample.</p>`;
   h += `<div class="crit ${mixed ? "dim" : dim(r1.call)}"><h4>Checkpoint 1: residues at GyrA-83, GyrA-87, ParC-80 and ParC-84 ${mixed ? `<span class="tag off">inconclusive</span>` : badge(r1.call, 1)} ${tag(["pattern"].includes(dec))}</h4>${critTable(c.positions)}
-    <p style="margin:8px 0 0">${why1}${mixed ? "" : ` <b>Checkpoint 1 says ${esc(r1.call)}.</b>`}</p>${resultContactNotes(p)}</div>`;
+    ${resultContactNotes(p)}<p style="margin:8px 0 0">${why1}${mixed ? "" : ` <b>Checkpoint 1 says ${esc(r1.call)}.</b>`}</p></div>`;
   h += hBlock;
   h += `<div class="crit checkpoint-rule ${dim(k.recn.call)}"><h4>Checkpoint 2: RecN-346 ${cpBadge(k.recn.call)} ${tag(dec === "checkpoint2")}</h4>
     <p style="margin:0">${esc(k.recn.text)}.</p><p class="small" style="margin:6px 0 0">${CP2_RULE}</p></div>`;
@@ -679,16 +679,16 @@ function referenceContacts(positions) {
     if (residue === "K" || residue === "R")
       return {...item, contact: "uncertain", text: "Positively charged amino acid. Its interaction with the complex is uncertain."};
     if (residue === "P")
-      return {...item, contact: "none", text: "Proline is a helix breaker. No hydrogen bond is shown in the model."};
+      return {...item, contact: "none", text: "Proline can disrupt the helix. No hydrogen bond to the bridge is expected."};
     if (residue === "H")
-      return {...item, contact: "none", text: "No hydrogen bond is shown in the model."};
+      return {...item, contact: "none", text: "No hydrogen bond to the bridge is expected."};
     if (fits_susceptible && chemistry === "acidic (negative)")
-      return {...item, contact: "both", text: "In the model, a favourable electrostatic interaction and a hydrogen bond form with the water–Mg²⁺–ciprofloxacin complex."};
+      return {...item, contact: "both", text: "The negatively charged side chain favours electrostatic attraction and can form a hydrogen bond with the water–Mg²⁺ bridge."};
     if (fits_susceptible || (position === "GyrA-87" && chemistry === "polar, hydroxyl group"))
-      return {...item, contact: "bond", text: "In the model, a hydrogen bond forms with the water–Mg²⁺–ciprofloxacin complex."};
+      return {...item, contact: "bond", text: "The side chain can form a hydrogen bond with a water molecule in the bridge."};
     return {...item, contact: "none", text: chemistry === "hydrophobic"
-      ? "Hydrophobic residue. No hydrogen bond is shown in the model."
-      : "No contact with the complex is assigned in the model."};
+      ? "Hydrophobic residue. No hydrogen bond to the bridge is expected."
+      : "No contact with the bridge is assigned at this position."};
   });
 }
 
@@ -756,8 +756,12 @@ INIT.theory = async () => {
       return;
     }
     if (!recordedTetratype(t)) {
-      $("#t-kv").innerHTML += "<dt>Checkpoint 1</dt><dd><b>Unknown</b></dd>";
-      $("#t-why").textContent = "This tetratype is absent from the natural isolates in our repository.";
+      $("#t-kv").innerHTML += "<dt>Repository</dt><dd>No matching isolates</dd><dt>Checkpoint 1</dt><dd>Not evaluated here</dd>";
+      const notes = POS.slice(0, 4).map(([, position], i) => ({
+        position, residue: t[i], contact: "uncertain", text: "Contact unknown for this tetratype."
+      }));
+      drawPocket(notes);
+      $("#t-why").innerHTML = contactNotes(notes);
       return;
     }
     $$("#t-pick button").forEach(b => b.classList.toggle("on", b.dataset.t === t));
@@ -767,7 +771,7 @@ INIT.theory = async () => {
       const notes = referenceContacts(details.positions);
       drawPocket(notes);
       const {call, applied} = details.checkpoints.residues;
-      $("#t-kv").innerHTML += `<dt>Checkpoint 1</dt><dd>${cpBadge(applied ? call : null)}</dd><dt>Combined mean hydrophobicity</dt><dd class="stat">${esc(details.hydrophobicity.mean)}</dd>`;
+      $("#t-kv").innerHTML += `<dt>Repository</dt><dd>Recorded</dd><dt>Checkpoint 1</dt><dd>${cpBadge(applied ? call : null)}</dd><dt>Combined mean hydrophobicity</dt><dd class="stat">${esc(details.hydrophobicity.mean)}</dd>`;
       $("#t-why").innerHTML = contactNotes(notes);
     } catch (e) {
       if (id === request) $("#t-why").textContent = e.message;
@@ -799,14 +803,9 @@ INIT.theory = async () => {
   };
   pick();
   try {
-    const [s, aa] = await Promise.all([api("/api/v1/stats/accuracy"), api("/api/v1/aminoacids")]);
-    const b = s.benchmark;
-    let h = "";
-    if (b.loaded) h += `<h3>CiproTyper and BV-BRC Computational predictions compared with laboratory phenotypes</h3><p class="stat">Among the reference isolates, ${fmt(b.compared)} have a BV-BRC computational prediction. Ciprotyper matches the lab result in ${fmt(b.septatyper_ok)} (${(100 * b.septatyper_ok / b.compared).toFixed(1)}%) and BV-BRC in ${fmt(b.bvbrc_ok)} (${(100 * b.bvbrc_ok / b.compared).toFixed(1)}%). Ciprotyper matches the laboratory phenotype where BV-BRC does not in ${fmt(b.wins)} isolates. The reverse happens in ${fmt(b.losses)}.</p>`;
-    $("#t-valid").innerHTML = h;
-    $("#t-valid-band").hidden = !b.loaded;
+    const aa = await api("/api/v1/aminoacids");
     $("#t-aa").innerHTML = `<tr><th>Residue</th><th>Name</th><th>Hydrophobicity</th><th>Class</th></tr>` + aa.rows.sort((a, b) => b.hydrophobicity - a.hydrophobicity).map(x => `<tr><td class="mono">${x.aa}</td><td>${esc(x.name)}</td><td class="stat">${x.hydrophobicity.toFixed(2)}</td><td>${esc(x.class)}</td></tr>`).join("");
-  } catch (e) { $("#t-valid").innerHTML = `<div class="err">${speciesText(e.message)}</div>`; }
+  } catch (e) { $("#t-aa").innerHTML = `<tr><td class="err" colspan="4">${speciesText(e.message)}</td></tr>`; }
 };
 
 /* ------------------------------------------------------------------- calculation */
