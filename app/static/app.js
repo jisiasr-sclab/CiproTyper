@@ -232,6 +232,11 @@ const helixLines = (label, v) => `<p class="formula wrap">${label} GyrA helix ${
    property text under them. The residue found in the sample is boxed and blinks, and the property it has is highlighted.
    A call needs all four residues in one column; the last row says whether they are. */
 function critTable(positions) {
+  const boxed = positions.flatMap(x => [...(x.susceptible || []), ...(x.resistant || [])]).filter(c => c.hit);
+  const filledNote = boxed.some(c => c.observed)
+    ? '<p class="tnote">Your residue is bold and box-filled. This meant that it was observed in our dataset.</p>' : "";
+  const outlinedNote = boxed.some(c => !c.observed)
+    ? '<p class="tnote">Your residue with outlined box means it is a possible variant that was not observed in our dataset.</p>' : "";
   const byLine = (list, f) => { const m = {}; (list || []).forEach(c => (m[c.line || 0] = m[c.line || 0] || []).push(c)); return Object.keys(m).sort((a, b) => a - b).map(i => f(m[i])).join(""); };
   const cell = (x, side) => {
     const res = side === "s" ? x.susceptible : x.resistant, props = side === "s" ? x.susceptible_props : x.resistant_props, label = side === "s" ? x.susceptible_label : x.resistant_label;
@@ -240,7 +245,7 @@ function critTable(positions) {
   };
   return `<div class="scroll"><table class="rtab cp1"><tr><th>Amino acid position</th><th>Susceptible</th><th>Resistant</th></tr>${positions.map(x =>
     `<tr><td class="nw"><b>${esc(x.position)}</b>${x.column === "neither" ? `<span class="alias">sample: ${esc(x.residue)}, not in this table</span>` : ""}</td>${cell(x, "s")}${cell(x, "r")}</tr>`).join("")}</table></div>
-    <p class="tnote">${esc(CP1_NOTE)}</p><p class="tnote">Your residue is boxed. A filled box means it is also bold, so it was observed in our dataset. An outlined box means it is a possible residue that was not observed.</p>${positions.some(x => x.exception) ? `<p class="tnote">${esc(CP1_EXC)}</p>` : ""}`;
+    <p class="tnote">*Residues observed in our dataset are marked in bold and the remaining are ones possible variants based on physicochemical features.</p>${filledNote}${outlinedNote}${positions.some(x => x.exception) ? `<p class="tnote">${esc(CP1_EXC)}</p>` : ""}`;
 }
 /* number line: sample and reference <H> against the cutoff; extra = typical resistant and susceptible isolates */
 function hChart(sample, ref, cutoff, extra) {
@@ -255,7 +260,7 @@ function hChart(sample, ref, cutoff, extra) {
   }
   return `<svg viewBox="0 0 ${W} ${H}" class="hchart" role="img" aria-label="Sample hydrophobicity ${f3(sample)}, cutoff ${f3(cutoff)}">
     <line x1="${x(lo)}" x2="${x(cutoff)}" y1="48" y2="48" stroke="var(--sus-bg)" stroke-width="14"/><line x1="${x(cutoff)}" x2="${x(hi)}" y1="48" y2="48" stroke="var(--res-bg)" stroke-width="14"/>
-    <text x="${x(lo)}" y="12" font-size="11" font-weight="600" fill="var(--sus)">&#8592; lower H: expected susceptible</text><text x="${x(hi)}" y="12" font-size="11" font-weight="600" text-anchor="end" fill="var(--res)">higher H: expected resistant &#8594;</text>
+    <text x="${x(lo)}" y="12" font-size="11" font-weight="600" fill="var(--sus)"><tspan font-size="16">&#8592;</tspan> lower H: expected susceptible</text><text x="${x(hi)}" y="12" font-size="11" font-weight="600" text-anchor="end" fill="var(--res)">higher H: expected resistant <tspan font-size="16">&#8594;</tspan></text>
     <line x1="${x(cutoff)}" x2="${x(cutoff)}" y1="38" y2="76" stroke="var(--ink)" stroke-width="2" stroke-dasharray="4 3"/><text x="${x(cutoff)}" y="14" font-size="12" text-anchor="middle" fill="var(--ink)">cutoff ${f3(cutoff)}</text>
     ${ref == null ? "" : `<circle cx="${x(ref)}" cy="48" r="11" fill="var(--white)" stroke="var(--muted)" stroke-width="3"/>`}<circle cx="${x(sample)}" cy="48" r="7" fill="${col}"/>
     <text x="${lab(sample)}" y="30" text-anchor="middle" font-size="13" font-weight="600" fill="${col}" class="hs">Sample ${f3(sample)}</text>
@@ -287,7 +292,7 @@ function whyBlock(p) {
   const dim = x => x === "Resistant" ? "hit" : "dim";
   const why1 = mixed ? "All four residues need to be in one column of the table, because the effect of a residue depends on the others (context dependence). They are not, so checkpoint 1 is <b>inconclusive</b>. The combined checkpoint result comes from checkpoints 2 and 3."
     : `All four residues are in the ${r1.pattern === "resistant" ? "Resistant" : "Susceptible"} column${(r1.exceptions || []).length ? ", counting the S-K pair at ParC-80 and ParC-84 as an exception that is Resistant" : ""}.`;
-  const hBlock = hy ? `<div class="crit dim"><h4>QRDR helix mean hydrophobicity &lt;H&gt;</h4>
+  const hBlock = hy ? `<div class="crit dim"><h4>Combined mean hydrophobicity &lt;<i>H</i>&gt; of QRDR helix</h4>
     ${hChart(hy.mean, null, hy.cutoff)}
     ${helixLines("Sample", hy)}
     <p class="small"><a class="calc-link" href="#/calc?r=${esc(res)}">How is this calculated?</a> &nbsp; <a class="calc-link" href="#/calc?r=${esc(res)}&s=cutoff">Why a cutoff of ${f3(hy.cutoff)}?</a></p></div>` : "";
@@ -709,7 +714,7 @@ INIT.theory = async () => {
     const [s, aa] = await Promise.all([api("/api/v1/stats/accuracy"), api("/api/v1/aminoacids")]);
     const b = s.benchmark;
     let h = "";
-    if (b.loaded) h += `<h3>CiproTyper and BV-BRC Computational predictions compared with laboratory phenotypes</h3><p class="stat">Among the reference isolates, ${fmt(b.compared)} have a BV-BRC computational prediction. Ciprotyper matches the lab result in ${fmt(b.septatyper_ok)} (${(100 * b.septatyper_ok / b.compared).toFixed(1)}%) and BV-BRC in ${fmt(b.bvbrc_ok)} (${(100 * b.bvbrc_ok / b.compared).toFixed(1)}%). Ciprotyper matches the laboratory phenotype where BV-BRC does not in ${fmt(b.wins)} isolates. The reverse happens in ${fmt(b.losses)}.</p><div class="scroll"><table><tr><th>Genome</th><th>Ciprotype</th><th>Lab Phenotype</th><th>BV-BRC computational prediction</th><th>Ciprotyper</th></tr>${b.examples.map(x => `<tr><td>${esc(x.genome_id)}<span class="alias">${speciesText(x.isolate_name)}</span></td><td class="mono">${esc(x.septatype)}</td><td>${badge(x.lab_phenotype, 1)}</td><td>${badge(x.bvbrc_call, 1)}</td><td>${badge(x.septatyper_call, 1)}</td></tr>`).join("")}</table></div>`;
+    if (b.loaded) h += `<h3>CiproTyper and BV-BRC Computational predictions compared with laboratory phenotypes</h3><p class="stat">Among the reference isolates, ${fmt(b.compared)} have a BV-BRC computational prediction. Ciprotyper matches the lab result in ${fmt(b.septatyper_ok)} (${(100 * b.septatyper_ok / b.compared).toFixed(1)}%) and BV-BRC in ${fmt(b.bvbrc_ok)} (${(100 * b.bvbrc_ok / b.compared).toFixed(1)}%). Ciprotyper matches the laboratory phenotype where BV-BRC does not in ${fmt(b.wins)} isolates. The reverse happens in ${fmt(b.losses)}.</p>`;
     $("#t-valid").innerHTML = h;
     $("#t-valid-band").hidden = !b.loaded;
     $("#t-aa").innerHTML = `<tr><th>Residue</th><th>Name</th><th>Hydrophobicity</th><th>Class</th></tr>` + aa.rows.sort((a, b) => b.hydrophobicity - a.hydrophobicity).map(x => `<tr><td class="mono">${x.aa}</td><td>${esc(x.name)}</td><td class="stat">${x.hydrophobicity.toFixed(2)}</td><td>${esc(x.class)}</td></tr>`).join("");
