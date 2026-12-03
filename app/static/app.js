@@ -482,12 +482,13 @@ async function loadBrowse() {
     const arrow = k => BS.sort === k ? (BS.desc ? " &#9660;" : " &#9650;") : "";
     const th = (k, t, rs = "") => `<th class="sort" data-k="${k}"${rs ? ` rowspan="2"` : ""}>${t}${arrow(k)}</th>`;
     const pubLink = u => u ? `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(u.replace(/^https?:\/\//, ""))}</a>` : "-";
-    $("#btable").innerHTML = `<thead><tr>${th("genome_id", "Genome ID", 1)}${th("species", "Species and source", 1)}${th("country", "Country", 1)}${th("septatype", "Ciprotype", 1)}${th("pred", "Ciprotyper predicted phenotype", 1)}<th class="grp" colspan="2">BV-BRC Phenotype Info</th>${th("submitter", "Submitter", 1)}${th("date", "Date", 1)}${th("affiliation", "Affiliation", 1)}<th rowspan="2">Publication</th></tr>
+    $("#btable").innerHTML = `<thead><tr>${th("genome_id", "Genome ID", 1)}${th("species", "Species and source", 1)}${th("country", "Country", 1)}${th("st", "ST", 1)}${th("septatype", "Ciprotype", 1)}${th("pred", "Ciprotyper predicted phenotype", 1)}<th class="grp" colspan="2">BV-BRC Phenotype Info</th>${th("submitter", "Submitter", 1)}${th("date", "Date", 1)}${th("affiliation", "Affiliation", 1)}<th rowspan="2">Publication</th></tr>
       <tr>${th("lab", "Lab")}${th("bv", "Computationally predicted")}</tr></thead><tbody>` +
       (d.rows.length ? d.rows.map(r => `<tr>
         <td class="nw">${r.bvbrc_url ? `<a href="${esc(r.bvbrc_url)}" target="_blank" rel="noopener">${esc(r.genome_id)}</a>` : esc(r.genome_id)}<span class="alias">${speciesText(r.genome_name || r.isolate_name)}</span></td>
         <td class="nw">${speciesText(SHORT[r.species])}<span class="alias">${esc(SITE[r.habitat])}${r.source === "community" ? ", community" : ""}</span></td>
         <td class="nw">${esc(r.country || "-")}</td>
+        <td class="nw">${esc(r.st || "-")}</td>
         <td class="mono nw">${mutSep(r.septatype)}</td>
         <td class="nw">${r.septatyper_call ? badge(r.septatyper_call, 1) : "-"} ${r.star ? `<span class="star" title="Ciprotyper matches the laboratory phenotype. The BV-BRC computational prediction does not.">&#9733;</span>` : ""}</td>
         <td>${badge(r.lab_phenotype, 1)}</td>
@@ -496,7 +497,7 @@ async function loadBrowse() {
         <td class="nw">${esc(r.date_display || "-")}</td>
         <td class="wrap">${esc(r.affiliation || "-")}</td>
         <td class="nw">${pubLink(r.publication)}</td></tr>`).join("")
-        : `<tr><td colspan="11" class="muted">No isolates match these filters.</td></tr>`) + "</tbody>";
+        : `<tr><td colspan="12" class="muted">No isolates match these filters.</td></tr>`) + "</tbody>";
     const wrap = $("#bt-wrap"), tr1 = $("#btable thead tr");
     if (tr1) wrap.style.setProperty("--h1", tr1.offsetHeight + "px");
     wrap.scrollTop = 0;
