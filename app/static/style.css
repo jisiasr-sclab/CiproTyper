@@ -370,3 +370,16 @@ table.rtab.cp1 td.nw{text-align:left}
   #p-home .support-institutions{gap:12px}
   #p-home .support-institutions .support-logo{height:125px;padding:4px}
 }
+
+#cp1-static .rl.obs{color:var(--res)}
+#t-interactions .pick{margin:8px 0 16px}
+#t-custom{font-family:var(--mono)}
+#t-order{display:block;color:var(--muted);margin-top:4px}
+.contact-key{display:flex;flex-wrap:wrap;gap:5px 16px;margin-top:8px;font-size:.83rem}
+.contact-key span{display:inline-flex;align-items:center;gap:5px}
+.contact-key b{color:var(--blue);font-size:1.1rem}
+.contact-notes{margin:8px 0 0;padding-left:1.2rem}
+.contact-notes li{margin:4px 0}
+.res5 input::placeholder{color:#8993a0;opacity:.65}
+.crit.checkpoint-rule{opacity:1}
+.h-symbol{white-space:nowrap}

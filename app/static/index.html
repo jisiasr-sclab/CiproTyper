@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Public+Sans:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/static/style.css?v=predict-display-1">
+<link rel="stylesheet" href="/static/style.css?v=qrdr-view-2">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -227,21 +227,6 @@
     <p><b>Tier 2.</b> For a ciprotype unseen in that species, the three checkpoints below determine the call. Tier 1 reports also show the checkpoint result for comparison.</p>
   </div>
   <div class="band">
-    <h3>Explore the four drug-binding positions</h3>
-    <div class="mech">
-      <div><svg class="pocket" id="pocket" viewBox="0 0 640 330" role="img" aria-label="Schematic of the ciprofloxacin binding pocket"></svg>
-        <p class="muted" style="font-size:.82rem;margin-top:6px">Schematic reading of the grammar, not a structure calculation. Compare with Figure 6 of the paper.</p></div>
-      <div>
-        <label for="t-sp">Species</label><select class="species-select" id="t-sp" style="margin-bottom:8px"></select>
-        <label>Common four-residue patterns (tap one)</label><div class="pick" id="t-pick"></div>
-        <label for="t-custom">Or type four residues (GyrA-83, GyrA-87, ParC-80, ParC-84)</label>
-        <input type="text" id="t-custom" maxlength="7" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="LNIE" style="text-transform:uppercase;font-family:var(--mono);margin-bottom:12px">
-        <dl class="kv" id="t-kv"></dl>
-        <ul class="why" id="t-why"></ul>
-      </div>
-    </div>
-  </div>
-  <div class="band">
     <h3>The three checkpoints</h3>
     <p><b>1. GyrA and ParC.</b> Read the four residues together. Some residues, such as D and E, appear in both columns. All four must fit the same column for that column’s call to apply. If neither column fits, the checkpoint is inconclusive.</p>
     <div id="cp1-static"></div>
@@ -249,6 +234,24 @@
     <p><b>2. RecN-346.</b> Leucine encoded by CTA gives Susceptible. Leucine encoded by CTG, or phenylalanine, gives Resistant. Other or unknown states are inconclusive.</p>
     <p><b>3. qnr markers.</b> Either marker present gives Resistant. Both absent gives Susceptible.</p>
     <p>If any checkpoint gives a Resistant result, the combined call is Resistant. Inconclusive checkpoints are skipped. If none of the evaluated checkpoints gives a Resistant result, the combined call is Susceptible. <a href="#/calc">Helix hydrophobicity</a> is shown for comparison only.</p>
+  </div>
+  <div class="band" id="t-interactions">
+    <h3>How the four QRDR residues interact with ciprofloxacin</h3>
+    <p>Tetratype residues of the QRDR helix interact cooperatively with the water–Mg²⁺–ciprofloxacin complex in the context-dependent grammar model (Checkpoint 1).</p>
+    <div class="mech">
+      <div>
+        <svg class="pocket" id="pocket" viewBox="0 0 580 268" role="img" aria-label="Checkpoint 1 model of the water–Mg²⁺–ciprofloxacin complex"></svg>
+        <div class="contact-key" aria-label="Model symbols"><span><b>···</b> Hydrogen bond</span><span><b>↔</b> Electrostatic interaction</span><span><b>×</b> No modelled contact</span><span><b>?</b> Uncertain contact</span></div>
+      </div>
+      <div>
+        <label for="t-sp">Common tetratypes by species</label><select class="species-select" id="t-sp"></select>
+        <div class="pick" id="t-pick"></div>
+        <label for="t-custom">Look up a tetratype in the repository</label>
+        <input type="text" id="t-custom" maxlength="7" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Four residues, e.g. S-D-S-E" aria-describedby="t-order">
+        <small id="t-order">GyrA-83, GyrA-87, ParC-80, ParC-84</small>
+        <div aria-live="polite"><dl class="kv" id="t-kv"></dl><div id="t-why"></div></div>
+      </div>
+    </div>
   </div>
   <div class="band" id="t-valid-band" hidden><div id="t-valid"></div></div>
   <div class="band"><h3>Amino acid hydrophobicity (Eisenberg normalised consensus)</h3><div class="scroll"><table id="t-aa"></table></div></div>
@@ -432,7 +435,7 @@
 
 </main>
 
-<script src="/static/app.js?v=predict-display-1"></script>
+<script src="/static/app.js?v=qrdr-view-2"></script>
 
 <dialog id="consent" class="consent" aria-labelledby="consent-title">
   <h2 id="consent-title">Before you submit</h2>

@@ -215,7 +215,7 @@ const CP1 = [["GyrA-83", { r: ["STY"], obs: "SY", p: ["Polar with -OH group"] },
   ["ParC-80", { r: ["STY"], obs: "S", p: ["Polar with -OH group"] }, { r: ["GALIVFWMC"], obs: "I", p: ["Hydrophobic"] }],
   ["ParC-84", { r: ["DE"], obs: "E", p: ["Negatively Charged"] }, { r: ["DEGALIVFWMC"], obs: "EV", p: ["Negatively Charged or hydrophobic"] }]];
 const CP1_EXC = "Exception: S at ParC-80 together with K at ParC-84 (the S-K pair) is counted as Resistant.";
-const CP1_NOTE = "*Residues observed in our dataset are marked in bold and remaining are possible residues based on physicochemical features of the observed one";
+const CP1_NOTE = "Residues observed in our dataset are shown in bold red. The remaining ones are possible variants based on physicochemical features.";
 function cp1Static() {
   const col = c => `${c.r.map(l => `<div class="rline">${l.split("").map(a => `<span class="rl${c.obs.includes(a) ? " obs" : ""}">${a}</span>`).join(",")}</div>`).join("")}${c.p.map(t => `<div class="pline">${esc(t)}</div>`).join("")}`;
   return `<div class="scroll"><table class="rtab cp1"><tr><th>Amino acid position</th><th>Susceptible</th><th>Resistant</th></tr>${CP1.map(([pos, s, r]) =>
@@ -234,9 +234,9 @@ const helixLines = (label, v) => `<p class="formula wrap">${label} GyrA helix ${
 function critTable(positions) {
   const boxed = positions.flatMap(x => [...(x.susceptible || []), ...(x.resistant || [])]).filter(c => c.hit);
   const filledNote = boxed.some(c => c.observed)
-    ? '<p class="tnote">Your residue is bold and box-filled. This meant that it was observed in our dataset.</p>' : "";
+    ? '<p class="tnote">Your residue is bold and box-filled. This means that it is present in our dataset.</p>' : "";
   const outlinedNote = boxed.some(c => !c.observed)
-    ? '<p class="tnote">Your residue with outlined box means it is a possible variant that was not observed in our dataset.</p>' : "";
+    ? '<p class="tnote">An outlined box marks a possible variant that was not observed in our dataset.</p>' : "";
   const byLine = (list, f) => { const m = {}; (list || []).forEach(c => (m[c.line || 0] = m[c.line || 0] || []).push(c)); return Object.keys(m).sort((a, b) => a - b).map(i => f(m[i])).join(""); };
   const cell = (x, side) => {
     const res = side === "s" ? x.susceptible : x.resistant, props = side === "s" ? x.susceptible_props : x.resistant_props, label = side === "s" ? x.susceptible_label : x.resistant_label;
@@ -245,7 +245,7 @@ function critTable(positions) {
   };
   return `<div class="scroll"><table class="rtab cp1"><tr><th>Amino acid position</th><th>Susceptible</th><th>Resistant</th></tr>${positions.map(x =>
     `<tr><td class="nw"><b>${esc(x.position)}</b>${x.column === "neither" ? `<span class="alias">sample: ${esc(x.residue)}, not in this table</span>` : ""}</td>${cell(x, "s")}${cell(x, "r")}</tr>`).join("")}</table></div>
-    <p class="tnote">*Residues observed in our dataset are marked in bold and the remaining are ones possible variants based on physicochemical features.</p>${filledNote}${outlinedNote}${positions.some(x => x.exception) ? `<p class="tnote">${esc(CP1_EXC)}</p>` : ""}`;
+    <p class="tnote">Residues observed in our dataset are marked in bold, and the remaining ones are possible variants based on physicochemical features.</p>${filledNote}${outlinedNote}${positions.some(x => x.exception) ? `<p class="tnote">${esc(CP1_EXC)}</p>` : ""}`;
 }
 /* number line: sample and reference <H> against the cutoff; extra = typical resistant and susceptible isolates */
 function hChart(sample, ref, cutoff, extra) {
@@ -271,10 +271,10 @@ function whyNotApplied(p, c) {
   const dim = x => x === "Resistant" ? "hit" : "dim", tag = on => on ? `<span class="tag">decides</span>` : "";
   let h = `<h3>Why ${esc(p.call)}</h3><p class="muted small">Call from checkpoints 2 and 3 only, because checkpoint 1 is inconclusive.</p>`;
   h += `<div class="crit dim"><h4>Checkpoint 1: residues at GyrA-83, GyrA-87, ParC-80 and ParC-84 <span class="tag off">inconclusive</span></h4><p style="margin:0">${esc(r1.rule)}</p></div>`;
-  h += `<div class="crit ${dim(k.recn.call)}"><h4>Checkpoint 2: RecN-346 ${cpBadge(k.recn.call)} ${tag(dec === "checkpoint2")}</h4>
-    <p style="margin:0">${esc(k.recn.text)}.</p><p class="muted small" style="margin:6px 0 0">${CP2_RULE}</p></div>`;
-  h += `<div class="crit ${dim(k.qnr.call)}"><h4>Checkpoint 3: PMQR genes ${badge(k.qnr.call, 1)} ${tag(dec === "checkpoint3")}</h4>
-    <p style="margin:0">${esc(k.qnr.text.charAt(0).toUpperCase() + k.qnr.text.slice(1))}.</p><p class="muted small" style="margin:6px 0 0">Susceptible: both qnrB2 and qnrS1 absent. Resistant: either or both present.</p></div>`;
+  h += `<div class="crit checkpoint-rule ${dim(k.recn.call)}"><h4>Checkpoint 2: RecN-346 ${cpBadge(k.recn.call)} ${tag(dec === "checkpoint2")}</h4>
+    <p style="margin:0">${esc(k.recn.text)}.</p><p class="small" style="margin:6px 0 0">${CP2_RULE}</p></div>`;
+  h += `<div class="crit checkpoint-rule ${dim(k.qnr.call)}"><h4>Checkpoint 3: PMQR genes ${badge(k.qnr.call, 1)} ${tag(dec === "checkpoint3")}</h4>
+    <p style="margin:0">${esc(k.qnr.qnrB2 === false && k.qnr.qnrS1 === false ? "Both qnrB2 and qnrS1 are absent" : k.qnr.text)}.</p><p class="small" style="margin:6px 0 0">Susceptible: both qnrB2 and qnrS1 absent. Resistant: either or both present.</p></div>`;
   h += `<p class="small" style="margin:10px 0 0"><b>Combined:</b> resistant if checkpoint 2 or 3 is resistant, otherwise susceptible. Checkpoint 2 is ${cpWord(k.recn.call)} and checkpoint 3 is ${cpWord(k.qnr.call)}, so the call is <b>${esc(c.grammar_call)}</b>. Check the selected species and the assembly, then resubmit if needed.</p>`;
   return h;
 }
@@ -292,18 +292,18 @@ function whyBlock(p) {
   const dim = x => x === "Resistant" ? "hit" : "dim";
   const why1 = mixed ? "All four residues need to be in one column of the table, because the effect of a residue depends on the others (context dependence). They are not, so checkpoint 1 is <b>inconclusive</b>. The combined checkpoint result comes from checkpoints 2 and 3."
     : `All four residues are in the ${r1.pattern === "resistant" ? "Resistant" : "Susceptible"} column${(r1.exceptions || []).length ? ", counting the S-K pair at ParC-80 and ParC-84 as an exception that is Resistant" : ""}.`;
-  const hBlock = hy ? `<div class="crit dim"><h4>Combined mean hydrophobicity &lt;<i>H</i>&gt; of QRDR helix</h4>
+  const hBlock = hy ? `<div class="crit dim"><h4><span>Combined mean hydrophobicity <span class="h-symbol">&lt;<i>H</i>&gt;</span> of the QRDR helix</span></h4>
     ${hChart(hy.mean, null, hy.cutoff)}
     ${helixLines("Sample", hy)}
     <p class="small"><a class="calc-link" href="#/calc?r=${esc(res)}">How is this calculated?</a> &nbsp; <a class="calc-link" href="#/calc?r=${esc(res)}&s=cutoff">Why a cutoff of ${f3(hy.cutoff)}?</a></p></div>` : "";
   let h = `<h3>${heading}</h3>${referenceNote}<p class="muted small">Highlighted is what applies to this sample.</p>`;
   h += `<div class="crit ${mixed ? "dim" : dim(r1.call)}"><h4>Checkpoint 1: residues at GyrA-83, GyrA-87, ParC-80 and ParC-84 ${mixed ? `<span class="tag off">inconclusive</span>` : badge(r1.call, 1)} ${tag(["pattern"].includes(dec))}</h4>${critTable(c.positions)}
-    <p style="margin:8px 0 0">${why1}${mixed ? "" : ` <b>Checkpoint 1 says ${esc(r1.call)}.</b>`}</p></div>`;
+    <p style="margin:8px 0 0">${why1}${mixed ? "" : ` <b>Checkpoint 1 says ${esc(r1.call)}.</b>`}</p>${resultContactNotes(p)}</div>`;
   h += hBlock;
-  h += `<div class="crit ${dim(k.recn.call)}"><h4>Checkpoint 2: RecN-346 ${cpBadge(k.recn.call)} ${tag(dec === "checkpoint2")}</h4>
-    <p style="margin:0">${esc(k.recn.text)}.</p><p class="muted small" style="margin:6px 0 0">${CP2_RULE}</p></div>`;
-  h += `<div class="crit ${dim(k.qnr.call)}"><h4>Checkpoint 3: PMQR genes ${badge(k.qnr.call, 1)} ${tag(dec === "checkpoint3")}</h4>
-    <p style="margin:0">${esc(k.qnr.text.charAt(0).toUpperCase() + k.qnr.text.slice(1))}.</p><p class="muted small" style="margin:6px 0 0">Susceptible: both qnrB2 and qnrS1 absent. Resistant: either or both present.</p></div>`;
+  h += `<div class="crit checkpoint-rule ${dim(k.recn.call)}"><h4>Checkpoint 2: RecN-346 ${cpBadge(k.recn.call)} ${tag(dec === "checkpoint2")}</h4>
+    <p style="margin:0">${esc(k.recn.text)}.</p><p class="small" style="margin:6px 0 0">${CP2_RULE}</p></div>`;
+  h += `<div class="crit checkpoint-rule ${dim(k.qnr.call)}"><h4>Checkpoint 3: PMQR genes ${badge(k.qnr.call, 1)} ${tag(dec === "checkpoint3")}</h4>
+    <p style="margin:0">${esc(k.qnr.qnrB2 === false && k.qnr.qnrS1 === false ? "Both qnrB2 and qnrS1 are absent" : k.qnr.text)}.</p><p class="small" style="margin:6px 0 0">Susceptible: both qnrB2 and qnrS1 absent. Resistant: either or both present.</p></div>`;
   h += mixed ? `<p class="small" style="margin:10px 0 0"><b>Combined:</b> checkpoint 1 is inconclusive, so the call is resistant if checkpoint 2 or 3 is resistant, otherwise susceptible (an inconclusive checkpoint counts for nothing). Checkpoint 2 is ${cpWord(k.recn.call)} and checkpoint 3 is ${cpWord(k.qnr.call)}, so the three checkpoints give <b>${esc(c.grammar_call)}</b>.</p>`
     : `<p class="small" style="margin:10px 0 0"><b>Combined:</b> susceptible only if all the checkpoints that give a call are susceptible, resistant if any is. Here checkpoint 1 is ${esc(r1.call.toLowerCase())}, checkpoint 2 is ${cpWord(k.recn.call)} and checkpoint 3 is ${cpWord(k.qnr.call)}, so the three checkpoints give <b>${esc(c.grammar_call)}</b>.</p>`;
   return h;
@@ -351,7 +351,6 @@ function renderResult(r, extra) {
       h += `<p class="muted" style="margin-top:12px">Known ciprotypes with the same GyrA/ParC residues:</p><div class="scroll"><table><tr><th>Ciprotype</th><th>Isolates</th><th>Resistant</th><th>Susceptible</th></tr>${p.similar.map(x => `<tr><td class="mono">${esc(x.septatype)}</td><td>${x.n_isolates}</td><td>${x.n_resistant}</td><td>${x.n_susceptible}</td></tr>`).join("")}</table></div>`;
     }
     h += whyBlock(p);
-    if (p.mechanism && p.mechanism.length) h += `<details><summary>Structural reading (schematic)</summary><ul class="why">${p.mechanism.map(m => `<li><span class="dot ${esc(m.effect)}"></span><span><b>${esc(m.position)} ${esc(m.residue)}</b>. ${speciesText(m.text)}</span></li>`).join("")}</ul></details>`;
   }
   const notes = (r.warnings || []).filter(w => !w.startsWith("Please verify the species selected"));       // that one has its own banner
   if (notes.length) h += `<div class="note"><ul>${notes.map(w => `<li>${speciesText(w)}</li>`).join("")}</ul></div>`;
@@ -665,51 +664,140 @@ INIT.submit = () => {
 };
 
 /* ------------------------------------------------------------------ theory */
-function drawPocket(mech) {
-  const st = k => { const m = mech.find(x => x.position === k); return m ? m.effect : "intact"; };
-  const lost = mech.filter(m => m.effect === "lost").length, ctx = mech.filter(m => m.effect === "context").length;
-  const col = e => e === "lost" ? "var(--res)" : e === "context" ? "var(--gold)" : "var(--sus)";
-  const node = (x, y, k) => { const m = mech.find(z => z.position === k); return `<g><circle cx="${x}" cy="${y}" r="30" fill="var(--white)" stroke="${col(m.effect)}" stroke-width="3"/><text x="${x}" y="${y + 8}" text-anchor="middle" font-size="24" font-weight="600" font-family="var(--mono)" fill="var(--ink)">${esc(m.residue)}</text><text x="${x}" y="${y - 40}" text-anchor="middle" font-size="13" fill="var(--muted)">${k}</text></g>`; };
-  const link = (x, y, k, kind) => { const e = st(k), c = col(e), cx = 320, cy = 140; const dash = e === "lost" ? "6 6" : kind === "H-bond" ? "2 5" : "0";
-    return `<line x1="${x}" y1="${y}" x2="${cx}" y2="${cy}" stroke="${c}" stroke-width="3" stroke-dasharray="${dash}"/>` + (e === "lost" ? `<text x="${(x + cx) / 2}" y="${(y + cy) / 2 - 6}" text-anchor="middle" font-size="22" font-weight="700" fill="${c}">&#215;</text>` : ""); };
-  const bridge = lost >= 2 ? ["var(--res)", "disrupted", "6 5"] : (lost === 1 || ctx) ? ["var(--gold)", "weakened", "0"] : ["var(--sus)", "intact", "0"];
-  $("#pocket").innerHTML = `
-    ${link(120, 70, "GyrA-83", "H-bond")}${link(120, 240, "GyrA-87", "charge")}${link(520, 70, "ParC-80", "H-bond")}${link(520, 240, "ParC-84", "charge")}
-    <line x1="320" y1="140" x2="320" y2="262" stroke="var(--blue)" stroke-width="4"/>
-    <circle cx="320" cy="140" r="34" fill="var(--white)" stroke="${bridge[0]}" stroke-width="4" stroke-dasharray="${bridge[2]}"/>
-    <text x="320" y="137" text-anchor="middle" font-size="16" font-weight="600" fill="var(--ink)">Mg&#178;&#8314;</text>
-    <text x="320" y="154" text-anchor="middle" font-size="11" fill="var(--muted)">+ water</text>
-    <rect x="240" y="262" width="160" height="44" rx="6" fill="var(--blue)"/>
-    <text x="320" y="289" text-anchor="middle" font-size="14" font-weight="600" fill="#fff">Ciprofloxacin</text>
-    ${node(120, 70, "GyrA-83")}${node(120, 240, "GyrA-87")}${node(520, 70, "ParC-80")}${node(520, 240, "ParC-84")}
-    <text x="320" y="20" text-anchor="middle" font-size="14" font-weight="600" fill="${bridge[0]}">Water-Mg&#178;&#8314; bridge ${bridge[1]}</text>`;
+// Repository membership is based on the complete tetratype, across all species.
+function recordedTetratype(t) {
+  const key = t.split("").join("-");
+  return META?.facets?.tetratype?.some(([pattern, count]) => pattern === key && count > 0);
 }
-async function showTetra(t) {
-  const aas = t.split("");
-  if (aas.length !== 4 || aas.some(a => !/[ACDEFGHIKLMNPQRSTVWY]/.test(a))) return;
-  const sp = $("#t-sp").value;
-  try {
-    const r = await api("/api/v1/predict/manual", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ species: sp, habitat: (META.habitats[sp].includes("ALL") ? "ALL" : "FECAL"), gyrA_83: aas[0], gyrA_87: aas[1], parC_80: aas[2], parC_84: aas[3], recN_346: "L" }) });
-    const p = r.prediction;
-    drawPocket(p.mechanism);
-    $("#t-kv").innerHTML = `<dt>Residues</dt><dd class="mono">${aas.join("-")}</dd><dt>Grammar call</dt><dd>${badge(p.grammar.call, 1)} ${esc(p.grammar.rule)}</dd><dt>QRDR helix mean hydrophobicity &lt;H&gt;</dt><dd class="stat">${p.mean_h}</dd>`;
-    $("#t-why").innerHTML = p.mechanism.map(m => `<li><span class="dot ${esc(m.effect)}"></span><span><b>${esc(m.position)} ${esc(m.residue)}</b>. ${speciesText(m.text)}</span></li>`).join("");
-    $$("#t-pick button").forEach(b => b.classList.toggle("on", b.dataset.t === t));
-  } catch (e) { $("#t-why").innerHTML = `<li class="err">${speciesText(e.message)}</li>`; }
+
+// Translate the existing checkpoint table annotations into the wording of the model.
+function referenceContacts(positions) {
+  const t = positions.map(x => x.residue).join("");
+  if (positions.length !== 4 || !recordedTetratype(t)) return [];
+  return positions.map(({position, residue, class: chemistry, fits_susceptible}) => {
+    const item = {position, residue};
+    if (residue === "K" || residue === "R")
+      return {...item, contact: "uncertain", text: "Positively charged amino acid. Its interaction with the complex is uncertain."};
+    if (residue === "P")
+      return {...item, contact: "none", text: "Proline is a helix breaker. No hydrogen bond is shown in the model."};
+    if (residue === "H")
+      return {...item, contact: "none", text: "No hydrogen bond is shown in the model."};
+    if (fits_susceptible && chemistry === "acidic (negative)")
+      return {...item, contact: "both", text: "In the model, a favourable electrostatic interaction and a hydrogen bond form with the water–Mg²⁺–ciprofloxacin complex."};
+    if (fits_susceptible || (position === "GyrA-87" && chemistry === "polar, hydroxyl group"))
+      return {...item, contact: "bond", text: "In the model, a hydrogen bond forms with the water–Mg²⁺–ciprofloxacin complex."};
+    return {...item, contact: "none", text: chemistry === "hydrophobic"
+      ? "Hydrophobic residue. No hydrogen bond is shown in the model."
+      : "No contact with the complex is assigned in the model."};
+  });
 }
+
+const contactNotes = items => `<ul class="contact-notes">${items.map(m =>
+  `<li><b>${esc(m.position)} · ${esc(m.residue)}</b> — ${esc(m.text)}</li>`).join("")}</ul>`;
+
+function resultContactNotes(p) {
+  const notes = referenceContacts(p.criteria.positions || []);
+  if (notes.length) return contactNotes(notes);
+  const existing = p.mechanism || [];
+  return existing.length ? contactNotes(existing.map(m => ({...m, text: m.text.replace(/Mg2\+/g, "Mg²⁺")}))) : "";
+}
+
+function drawPocket(items) {
+  const nodes = [[90, 62], [90, 207], [490, 62], [490, 207]];
+  const cx = 290, cy = 134, radius = 77;
+  const spokes = items.map((item, i) => {
+    const [x, y] = nodes[i], dx = cx - x, dy = cy - y, length = Math.hypot(dx, dy);
+    const ux = dx / length, uy = dy / length;
+    const a = [x + 30 * ux, y + 30 * uy], b = [cx - radius * ux, cy - radius * uy];
+    const line = (offset, attr) => `<line x1="${a[0]-uy*offset}" y1="${a[1]+ux*offset}" x2="${b[0]-uy*offset}" y2="${b[1]+ux*offset}" ${attr}/>`;
+    const both = item.contact === "both";
+    let marks;
+    if (both || item.contact === "bond") {
+      marks = line(both ? -5 : 0, 'stroke="var(--blue)" stroke-width="3" stroke-linecap="round" stroke-dasharray="1 7"');
+      if (both) marks += line(5, 'stroke="var(--blue)" stroke-width="2" marker-start="url(#contact-arrow)" marker-end="url(#contact-arrow)"');
+    } else {
+      marks = `<text x="${(a[0]+b[0])/2}" y="${(a[1]+b[1])/2+8}" font-size="25" font-weight="700" fill="var(--ink)">${item.contact === "uncertain" ? "?" : "×"}</text>`;
+    }
+    return `<g><title>${esc(item.position)} · ${esc(item.residue)}. ${esc(item.text)}</title>${marks}
+      <circle cx="${x}" cy="${y}" r="27" fill="var(--white)" stroke="var(--blue)" stroke-width="2"/>
+      <text x="${x}" y="${y+8}" font-size="23" font-weight="700">${esc(item.residue)}</text>
+      <text x="${x}" y="${i%2 ? y+47 : y-37}" font-size="16">${esc(item.position)}</text></g>`;
+  }).join("");
+  $("#pocket").innerHTML = `<defs><marker id="contact-arrow" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M1 1 L6 4 L1 7" fill="none" stroke="var(--blue)" stroke-width="1.5"/></marker></defs>
+    <g text-anchor="middle" fill="var(--ink)">${spokes}<circle cx="${cx}" cy="${cy}" r="${radius}" fill="var(--paper)" stroke="var(--blue)" stroke-width="2"/>
+      <text x="${cx}" y="116" font-size="23" font-weight="700">Mg²⁺</text>
+      <text x="${cx}" y="142" font-size="16">+ 4 H₂O</text><text x="${cx}" y="165" font-size="16">+ ciprofloxacin</text></g>`;
+}
+
 INIT.theory = async () => {
   const st = $("#cp1-static"); if (st) st.innerHTML = cp1Static();
+  await refreshMeta();
   $("#t-sp").innerHTML = opts(Object.entries(SP));
+  const input = $("#t-custom"), species = $("#t-sp"), choices = $("#t-pick");
+  let request = 0, selection = 0;
+  function clearReading(message = "") {
+    ++request;
+    drawPocket([]);
+    $("#t-kv").innerHTML = "";
+    $("#t-why").textContent = message;
+    $$("#t-pick button").forEach(b => b.classList.remove("on"));
+  }
+  async function showTetra(t) {
+    clearReading();
+    if (!/^[ACDEFGHIKLMNPQRSTVWY]{4}$/.test(t)) {
+      $("#t-why").textContent = t ? "Enter four one-letter amino acid codes." : "";
+      return;
+    }
+    const id = request;
+    const residues = t.split("").join("-");
+    $("#t-kv").innerHTML = `<dt>Tetratype</dt><dd class="mono">${esc(residues)}</dd>`;
+    if (!META.facets || !Array.isArray(META.facets.tetratype)) {
+      $("#t-why").textContent = "The repository list is unavailable.";
+      return;
+    }
+    if (!recordedTetratype(t)) {
+      $("#t-kv").innerHTML += "<dt>Checkpoint 1</dt><dd><b>Unknown</b></dd>";
+      $("#t-why").textContent = "This tetratype is absent from the natural isolates in our repository.";
+      return;
+    }
+    $$("#t-pick button").forEach(b => b.classList.toggle("on", b.dataset.t === t));
+    try {
+      const details = await api("/api/v1/grammar?" + new URLSearchParams({residues:t, species:species.value}));
+      if (id !== request) return;
+      const notes = referenceContacts(details.positions);
+      drawPocket(notes);
+      const {call, applied} = details.checkpoints.residues;
+      $("#t-kv").innerHTML += `<dt>Checkpoint 1</dt><dd>${cpBadge(applied ? call : null)}</dd><dt>Combined mean hydrophobicity</dt><dd class="stat">${esc(details.hydrophobicity.mean)}</dd>`;
+      $("#t-why").innerHTML = contactNotes(notes);
+    } catch (e) {
+      if (id === request) $("#t-why").textContent = e.message;
+    }
+  }
   const pick = async () => {
-    const r = await api(`/api/v1/rules?species=${$("#t-sp").value}&habitat=ALL`);
-    const seen = new Map(); r.rows.forEach(x => { if (!seen.has(x.tetratype)) seen.set(x.tetratype, 0); seen.set(x.tetratype, seen.get(x.tetratype) + x.n_isolates); });
-    const top = [...seen.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8).map(x => x[0].replace(/-/g, ""));
-    $("#t-pick").innerHTML = top.map(t => `<button type="button" data-t="${t}">${t.split("").join("-")}</button>`).join("");
-    $$("#t-pick button").forEach(b => b.onclick = () => showTetra(b.dataset.t));
-    if (top.length) showTetra(top[0]);
+    const id = ++selection;
+    input.value = ""; choices.replaceChildren();
+    clearReading("Loading repository examples…");
+    try {
+      const r = await api(`/api/v1/rules?species=${encodeURIComponent(species.value)}&habitat=ALL`);
+      if (selection !== id) return;
+      const counts = new Map();
+      r.rows.forEach(({tetratype, n_isolates}) => counts.set(tetratype, (counts.get(tetratype) || 0) + n_isolates));
+      const top = [...counts].sort((a,b) => b[1]-a[1]).slice(0,8).map(([k]) => k.replace(/-/g,""));
+      choices.innerHTML = top.map(t => `<button type="button" data-t="${esc(t)}">${esc(t.split("").join("-"))}</button>`).join("");
+      $$("#t-pick button").forEach(b => b.onclick = () => { input.value = ""; showTetra(b.dataset.t); });
+      if (input.value) return;
+      if (top.length) showTetra(top[0]);
+      else clearReading("No reference tetratypes for this species.");
+    } catch (e) {
+      if (id === selection && !input.value) clearReading(e.message);
+    }
   };
-  $("#t-sp").onchange = pick; pick();
-  $("#t-custom").oninput = e => { const v = capsOnly(e.target.value).slice(0, 4); e.target.value = v; if (v.length === 4) showTetra(v); };
+  species.onchange = pick;
+  input.oninput = () => {
+    const t = input.value.replace(/[-\s]/g,"").toUpperCase();
+    showTetra(t);
+  };
+  pick();
   try {
     const [s, aa] = await Promise.all([api("/api/v1/stats/accuracy"), api("/api/v1/aminoacids")]);
     const b = s.benchmark;
@@ -818,7 +906,7 @@ INIT.curate = () => {
         try {
           const res = await api("/api/v1/admin/decide", { method: "POST", headers: { "Content-Type": "application/json", "X-Admin-Token": $("#c-token").value.trim() },
             body: JSON.stringify({ job_id: b.dataset.j, action: b.dataset.a, note: ($(`[data-n="${b.dataset.j}"]`) || {}).value || "", curator: (($("#c-name") || {}).value || "").trim() }) });
-          LOADED.browse = false; LOADED.home = false; LOADED.analyze = false;
+          LOADED.browse = false; LOADED.home = false; LOADED.analyze = false; LOADED.theory = false;
           if (b.dataset.a === "approve") META.counts.genomes += 1; else if (res.revoked) META.counts.genomes -= 1;
           load();
         } catch (e) { $("#c-err").innerHTML = `<div class="err">${speciesText(e.message)}</div>`; }
