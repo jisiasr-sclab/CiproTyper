@@ -771,7 +771,7 @@ INIT.theory = async () => {
       const notes = referenceContacts(details.positions);
       drawPocket(notes);
       const {call, applied} = details.checkpoints.residues;
-      $("#t-kv").innerHTML += `<dt>Repository</dt><dd>Recorded</dd><dt>Checkpoint 1</dt><dd>${cpBadge(applied ? call : null)}</dd><dt>Combined mean hydrophobicity</dt><dd class="stat">${esc(details.hydrophobicity.mean)}</dd>`;
+      $("#t-kv").innerHTML += `<dt>Repository</dt><dd>Recorded</dd><dt>Checkpoint 1</dt><dd>${cpBadge(applied ? call : null)}</dd>`;
       $("#t-why").innerHTML = contactNotes(notes);
     } catch (e) {
       if (id === request) $("#t-why").textContent = e.message;
