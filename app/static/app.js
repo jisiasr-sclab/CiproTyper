@@ -7,12 +7,13 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": 
 const speciesText = value => esc(value)
   .replace(/\b(?:(?:Escherichia|E\.)\s*coli|(?:Shigella|S\.)\s*sonnei|(?:Salmonella|S\.)\s*enterica|(?:Klebsiella|K\.)\s*pneumoniae)\b/g, "<i>$&</i>")
   .replace(/(<\/i>\s+(?:subsp\.|subspecies)\s+)(enterica|pneumoniae)\b/g, "$1<i>$2</i>");
+const predictText = value => speciesText(value).replace(/\b(qnrB2|qnrS1)\b/g, "<i>$1</i>");
 const fmt = n => Number(n).toLocaleString("en-US");
 let META = null;
 const SP = {};                       // key -> display name
 const SHORT = { ecoli: "E. coli", ssonnei: "S. sonnei", senterica: "S. enterica", kpneumoniae: "K. pneumoniae" };
 const SITE = { ALL: "Unknown / not specified" };           // the rest comes from the server (META.sources)
-const POS = [["gyrA", "GyrA-83"], ["gyrA", "GyrA-87"], ["parC", "ParC-80"], ["parC", "ParC-84"], ["recN", "RecN-346"], ["qnr", "qnrB"], ["qnr", "qnrS"]];
+const POS = [["gyrA", "GyrA-83"], ["gyrA", "GyrA-87"], ["parC", "ParC-80"], ["parC", "ParC-84"], ["recN", "RecN-346"], ["qnr", "qnrB2"], ["qnr", "qnrS1"]];
 const WILD = ["S", "D", "S", "E", "L", "0", "0"];
 const LOADED = {};
 
@@ -156,14 +157,25 @@ function drawBatch(done, total, unit = "file") {
     ${working ? "" : `<div class="actions no-print"><button class="btn solid" data-act="bcsv" type="button">Download CSV</button><button class="btn line" data-act="print" type="button">Print or save as PDF</button></div><p class="muted" style="font-size:.85rem">Tap a row for the full result.</p>`}
     <p class="print-only">Ciprotyper batch report, ${new Date().toLocaleDateString()}.</p></div><div id="bdetail"></div>`;
 }
+async function predictFile(file) {
+  const limit = META.max_predict_upload_mb;
+  if (file.size > limit * 1048576) throw new Error(`File is larger than ${limit} MB.`);
+  return maybeGzip(file);
+}
 async function runBatch(species, habitat) {
   if (!PFILES.length) throw new Error("Choose at least one FASTA file.");
   BATCH = [];
   for (let i = 0; i < PFILES.length; i++) {
     drawBatch(i, PFILES.length);
     const f = PFILES[i], fd = new FormData();
-    fd.append("species", species); fd.append("habitat", habitat); fd.append("qnrB2", "auto"); fd.append("qnrS1", "auto"); fd.append("file", await maybeGzip(f));
-    try { const res = await api("/api/v1/predict", { method: "POST", body: fd }); res._name = f.name; BATCH.push({ name: f.name, res }); }
+    try {
+      fd.append("species", species); fd.append("habitat", habitat);
+      fd.append("qnrB2", "auto"); fd.append("qnrS1", "auto");
+      fd.append("file", await predictFile(f));
+      const res = await api("/api/v1/predict", { method: "POST", body: fd });
+      res._name = f.name;
+      BATCH.push({ name: f.name, res });
+    }
     catch (e) { BATCH.push({ name: f.name, error: e.message }); }
   }
   drawBatch(PFILES.length, PFILES.length);
@@ -274,7 +286,7 @@ function whyNotApplied(p, c) {
   h += `<div class="crit checkpoint-rule ${dim(k.recn.call)}"><h4>Checkpoint 2: RecN-346 ${cpBadge(k.recn.call)} ${tag(dec === "checkpoint2")}</h4>
     <p style="margin:0">${esc(k.recn.text)}.</p><p class="small" style="margin:6px 0 0">${CP2_RULE}</p></div>`;
   h += `<div class="crit checkpoint-rule ${dim(k.qnr.call)}"><h4>Checkpoint 3: PMQR genes ${badge(k.qnr.call, 1)} ${tag(dec === "checkpoint3")}</h4>
-    <p style="margin:0">${esc(k.qnr.qnrB2 === false && k.qnr.qnrS1 === false ? "Both qnrB2 and qnrS1 are absent" : k.qnr.text)}.</p><p class="small" style="margin:6px 0 0">Susceptible: both qnrB2 and qnrS1 absent. Resistant: either or both present.</p></div>`;
+    <p style="margin:0">${predictText(k.qnr.qnrB2 === false && k.qnr.qnrS1 === false ? "Both qnrB2 and qnrS1 are absent" : k.qnr.text)}.</p><p class="small" style="margin:6px 0 0">Susceptible: both <i>qnrB2</i> and <i>qnrS1</i> absent. Resistant: either or both present.</p></div>`;
   h += `<p class="small" style="margin:10px 0 0"><b>Combined:</b> resistant if checkpoint 2 or 3 is resistant, otherwise susceptible. Checkpoint 2 is ${cpWord(k.recn.call)} and checkpoint 3 is ${cpWord(k.qnr.call)}, so the call is <b>${esc(c.grammar_call)}</b>. Check the selected species and the assembly, then resubmit if needed.</p>`;
   return h;
 }
@@ -303,7 +315,7 @@ function whyBlock(p) {
   h += `<div class="crit checkpoint-rule ${dim(k.recn.call)}"><h4>Checkpoint 2: RecN-346 ${cpBadge(k.recn.call)} ${tag(dec === "checkpoint2")}</h4>
     <p style="margin:0">${esc(k.recn.text)}.</p><p class="small" style="margin:6px 0 0">${CP2_RULE}</p></div>`;
   h += `<div class="crit checkpoint-rule ${dim(k.qnr.call)}"><h4>Checkpoint 3: PMQR genes ${badge(k.qnr.call, 1)} ${tag(dec === "checkpoint3")}</h4>
-    <p style="margin:0">${esc(k.qnr.qnrB2 === false && k.qnr.qnrS1 === false ? "Both qnrB2 and qnrS1 are absent" : k.qnr.text)}.</p><p class="small" style="margin:6px 0 0">Susceptible: both qnrB2 and qnrS1 absent. Resistant: either or both present.</p></div>`;
+    <p style="margin:0">${predictText(k.qnr.qnrB2 === false && k.qnr.qnrS1 === false ? "Both qnrB2 and qnrS1 are absent" : k.qnr.text)}.</p><p class="small" style="margin:6px 0 0">Susceptible: both <i>qnrB2</i> and <i>qnrS1</i> absent. Resistant: either or both present.</p></div>`;
   h += mixed ? `<p class="small" style="margin:10px 0 0"><b>Combined:</b> checkpoint 1 is inconclusive, so the call is resistant if checkpoint 2 or 3 is resistant, otherwise susceptible (an inconclusive checkpoint counts for nothing). Checkpoint 2 is ${cpWord(k.recn.call)} and checkpoint 3 is ${cpWord(k.qnr.call)}, so the three checkpoints give <b>${esc(c.grammar_call)}</b>.</p>`
     : `<p class="small" style="margin:10px 0 0"><b>Combined:</b> susceptible only if all the checkpoints that give a call are susceptible, resistant if any is. Here checkpoint 1 is ${esc(r1.call.toLowerCase())}, checkpoint 2 is ${cpWord(k.recn.call)} and checkpoint 3 is ${cpWord(k.qnr.call)}, so the three checkpoints give <b>${esc(c.grammar_call)}</b>.</p>`;
   return h;
@@ -330,7 +342,7 @@ function renderResult(r, extra) {
     const codon = (a && a.recN_codon) || r.recn_codon;
     if (p.septatype) h += `<div class="sep">${p.septatype.split("-").map((v, i) => {
       const ch = v !== WILD[i] && !(i >= 5 && v === "0");
-      return `<div class="tile ${ch ? "changed" : ""}"><div class="cell">${esc(v)}</div><small>${POS[i][1]}</small>${i === 4 && codon ? `<span class="codon">${esc(codon.toLowerCase())}</span>` : ""}</div>`;
+      return `<div class="tile ${ch ? "changed" : ""}"><div class="cell">${esc(v)}</div><small>${predictText(POS[i][1])}</small>${i === 4 && codon ? `<span class="codon">${esc(codon.toLowerCase())}</span>` : ""}</div>`;
     }).join("")}</div>`;
     if (r.species === "senterica" && (a && a.recN_syn === "ctg" || String(codon).toUpperCase() === "CTG"))
       h += `<div class="info">RecN-346 uses the ctg codon for leucine, a high-usage synonymous change flagged in <i>S. enterica</i>.</div>`;
@@ -353,7 +365,7 @@ function renderResult(r, extra) {
     h += whyBlock(p);
   }
   const notes = (r.warnings || []).filter(w => !w.startsWith("Please verify the species selected"));       // that one has its own banner
-  if (notes.length) h += `<div class="note"><ul>${notes.map(w => `<li>${speciesText(w)}</li>`).join("")}</ul></div>`;
+  if (notes.length) h += `<div class="note"><ul>${notes.map(w => `<li>${predictText(w)}</li>`).join("")}</ul></div>`;
   if (a && a.positions) {
     const ref = a.reference || { genes: {}, qnr: {} };
     h += `<details><summary>Sequence details</summary>
@@ -362,7 +374,7 @@ function renderResult(r, extra) {
       <div class="scroll" style="margin-top:10px"><table><tr><th>Position</th><th>Sample codon</th><th>Sample residue</th><th>Reference codon</th><th>Reference residue</th></tr>` +
       Object.values(a.positions).map(x => `<tr><td class="nw">${PROT[x.gene] || esc(x.gene)}-${x.pos}</td><td class="mono">${esc((x.codon || "-").toLowerCase())}</td><td class="mono">${esc(x.aa || "-")}</td><td class="mono">${esc((x.ref_codon || "-").toLowerCase())}</td><td class="mono">${esc(x.ref_aa || "-")}</td></tr>`).join("") +
       `</table></div><div class="scroll" style="margin-top:10px"><table><tr><th>qnr gene</th><th>Result</th><th>Match to reference</th></tr>` +
-      Object.entries(a.qnr).map(([k, x]) => `<tr><td>${k === "qnrB2" ? "qnrB" : "qnrS"}</td><td>${x.present ? "Present" : "Absent"}${x.source === "set by user" ? " (set by you)" : ""}</td><td>${x.identity != null ? `${x.identity}% identity, ${x.coverage}% coverage to ${speciesText(x.reference)}` : "-"}</td></tr>`).join("") +
+      Object.entries(a.qnr).map(([k, x]) => `<tr><td>${predictText(k)}</td><td>${x.present ? "Present" : "Absent"}${x.source === "set by user" ? " (set by you)" : ""}</td><td>${x.identity != null ? `${x.identity}% identity, ${x.coverage}% coverage to ${predictText(x.reference)}` : "-"}</td></tr>`).join("") +
       `</table></div><p class="muted small" style="margin-top:8px">${a.input.records} sequence record(s), ${fmt(a.input.total_bp)} bp.</p></details>`;
   }
   if (p && p.novel) h += `<div class="info">${(p.other_species || []).length ? `This ciprotype is in the reference for ${p.other_species.map(o => `${speciesText(SHORT[o.species] || o.species)} (${o.n_isolates} isolate${o.n_isolates === 1 ? "" : "s"}, ${o.n_resistant} resistant)`).join(" and ")}, but a call uses the species you chose. ` : ""}If you have the laboratory phenotype, <a href="#/submit">submit the isolate</a> so curators can add it.</div>`;
@@ -410,7 +422,8 @@ INIT.predict = () => {
   });
   const drop = $("#drop"), fi = $("#file");
   if ($("#paste-mb") && META.max_paste_mb) $("#paste-mb").textContent = META.max_paste_mb;
-  const setF = f => { PFILE = f || null; $("#fname").textContent = f ? `${f.name} (${(f.size / 1048576).toFixed(1)} MB)` : ".fa .fasta .fna .gz, up to " + META.max_upload_mb + " MB"; };
+  const setF = f => { PFILE = f || null; $("#fname").textContent = f ? `${f.name} (${(f.size / 1048576).toFixed(1)} MB)` : ".fa .fasta .fna .gz, up to " + META.max_predict_upload_mb + " MB"; };
+  setF(PFILE);
   drop.onclick = () => fi.click();
   drop.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fi.click(); } };
   fi.onchange = () => setF(fi.files[0]);
@@ -452,8 +465,8 @@ INIT.predict = () => {
       } else {
         const fd = new FormData();
         fd.append("species", species); fd.append("habitat", habitat); fd.append("qnrB2", $("#qb").value); fd.append("qnrS1", $("#qs").value);
-        if (PMODE === "file") { if (!PFILE) throw new Error("Choose a FASTA file first."); if (PFILE.size > META.max_upload_mb * 1048576) throw new Error(`File is larger than ${META.max_upload_mb} MB.`); fd.append("file", await maybeGzip(PFILE)); }
-        else { if (!$("#seq").value.trim()) throw new Error("Paste a nucleotide sequence first."); if ($("#seq").value.length > (META.max_paste_mb || 10) * 1048576) throw new Error(`The pasted sequence is larger than ${META.max_paste_mb || 10} MB. Upload it as a file instead.`); fd.append("sequence", $("#seq").value); }
+        if (PMODE === "file") { if (!PFILE) throw new Error("Choose a FASTA file first."); fd.append("file", await predictFile(PFILE)); }
+        else { if (!$("#seq").value.trim()) throw new Error("Paste a nucleotide sequence first."); if ($("#seq").value.length > (META.max_paste_mb || 10) * 1048576) throw new Error(`The pasted sequence is larger than ${META.max_paste_mb || 10} MB.`); fd.append("sequence", $("#seq").value); }
         res = await api("/api/v1/predict", { method: "POST", body: fd });
       }
       res._name = PMODE === "manual" ? "manual entry" : PMODE === "paste" ? "pasted sequence" : (PFILE && PFILE.name) || "";

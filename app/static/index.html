@@ -78,7 +78,7 @@
         <button type="button" data-m="manual">Enter residues</button>
       </div>
       <div id="m-file">
-        <div class="drop" id="drop" tabindex="0" role="button">Choose a FASTA file or drop it here<br><span id="fname" class="muted">.fa .fasta .fna .gz, up to 60 MB</span></div>
+        <div class="drop" id="drop" tabindex="0" role="button">Choose a FASTA file or drop it here<br><span id="fname" class="muted">.fa .fasta .fna .gz, up to 10 MB</span></div>
         <input type="file" id="file" hidden accept=".fa,.fasta,.fna,.fas,.txt,.gz">
       </div>
       <div id="m-batch" style="display:none">
@@ -95,8 +95,8 @@
         <details><summary>Gene sequences only? Set the qnr status yourself</summary>
           <p class="muted" style="font-size:.9rem">A gene-only file cannot show that a qnr gene is absent.</p>
           <div class="row2">
-            <div><label for="qb">qnrB family</label><select id="qb"><option value="auto">Detect from sequence</option><option value="present">Present</option><option value="absent">Absent</option></select></div>
-            <div><label for="qs">qnrS family</label><select id="qs"><option value="auto">Detect from sequence</option><option value="present">Present</option><option value="absent">Absent</option></select></div>
+            <div><label for="qb"><i>qnrB2</i></label><select id="qb"><option value="auto">Detect from sequence</option><option value="present">Present</option><option value="absent">Absent</option></select></div>
+            <div><label for="qs"><i>qnrS1</i></label><select id="qs"><option value="auto">Detect from sequence</option><option value="present">Present</option><option value="absent">Absent</option></select></div>
           </div>
         </details>
       </div>
@@ -109,7 +109,7 @@
           <div><input id="r84" class="caps" maxlength="1" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="E" aria-label="ParC 84"><small>ParC-84</small></div>
           <div><input id="r346" class="caps" maxlength="1" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="L" aria-label="RecN 346"><small>RecN-346</small></div>
         </div>
-        <div class="checks"><label><input type="checkbox" id="mqb">qnrB present</label><label><input type="checkbox" id="mqs">qnrS present</label></div>
+        <div class="checks"><label><input type="checkbox" id="mqb"><i>qnrB2</i> present</label><label><input type="checkbox" id="mqs"><i>qnrS1</i> present</label></div>
         <div class="row2"><div><label for="mc">RecN-346 codon (optional)</label><select id="mc"><option value="">Not known</option><option>CTA</option><option>CTG</option><option>CTT</option><option>CTC</option><option>TTA</option><option>TTG</option><option>TTT</option><option>TTC</option></select></div>
           <div style="align-self:end"><button class="btn line block" type="button" id="ex">Fill a resistant example</button></div></div>
       </div>
@@ -388,7 +388,7 @@
       <li>Genome analyses: the server runs at most two at a time. Send genome requests one after another. If the server says it is busy or that there are too many requests, wait for the time it gives and try again.</li>
       <li>Submissions: 20 per hour for each IP address.</li>
       <li>Submission ID look-ups: 60 per hour for each IP address.</li>
-      <li>Files: up to 60 MB each, and up to 10 MB for a pasted sequence.</li>
+      <li>Predict accepts genome files up to 10 MB each. The submission file limit is 60 MB. Pasted sequences can be up to 10 MB.</li>
     </ul>
     <p>The limits may change as the service grows.</p>
     <p><b>Submitting an isolate.</b> Submit only data you are entitled to share, with no personal information about patients or other people. Before you submit you agree to the consent notice. Curators decide whether an isolate is added. An approved isolate becomes public: it is shown in Browse and in the downloads and API, counts in the statistics and predictions, and may be removed again later. The genome file itself is not kept.</p>
@@ -438,7 +438,7 @@
 
 </main>
 
-<script src="/static/app.js?v=tetratype-display-4"></script>
+<script src="/static/app.js?v=predict-upload-10mb"></script>
 
 <dialog id="consent" class="consent" aria-labelledby="consent-title">
   <h2 id="consent-title">Before you submit</h2>
