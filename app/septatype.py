@@ -22,9 +22,10 @@ from .config import BLAST_TIMEOUT_S, CP1_MIN_ID, MLST_SPECIES_MIN_ID, POSITIONS,
 # thresholds. QNR values are the ones stated in the manuscript Methods
 # (>=80% identity, >=90% gene-length coverage). The chromosomal ones are
 # practical guards, not taken from the paper.
-MIN_ID_CHROM = 75.0
+MIN_ID_CHROM = 90.0
+MISMATCH_EVIDENCE_MIN_ID = 75.0  # Existing floor for species-mismatch evidence only
 WARN_ID_CHROM = 92.0
-MIN_COV = 0.90
+MIN_COV_CHROM = 0.95
 QNR_MIN_ID = 80.0
 QNR_MIN_COV = 0.90
 FLANK = 30
@@ -115,14 +116,15 @@ def checkpoint1_check(genes: dict) -> dict:
         info = genes.get(g) or {}
         ident = info.get("identity") if info.get("found") else info.get("best_identity")
         if not info.get("found") or ident is None or ident < CP1_MIN_ID:
-            low.append({"gene": g, "identity": ident, "found": bool(info.get("found"))})
+            low.append({"gene": g, "identity": ident, "found": bool(info.get("found")),
+                        "mismatch_evidence": bool(info.get("mismatch_evidence"))})
     return {"applicable": not low, "threshold": CP1_MIN_ID, "low": low}
 
 
 def _rejected_genome_mlst(species, cp1, blast, workdir):
     """Diagnostic representatives only; never type an already rejected genome."""
     scheme = mlst.SCHEMES[species]
-    div = [x for x in cp1["low"] if x["found"] and x["identity"] is not None]
+    div = [x for x in cp1["low"] if (x["found"] or x.get("mismatch_evidence")) and x["identity"] is not None]
     genes = ", ".join(f"{x['gene']} {x['identity']:g}%" for x in div)
     msg = (f"Please verify the species selected and resubmit. {genes} match the {REF_SPECIES[species]} reference at less than "
            f"{cp1['threshold']:g}% identity, so this sequence is probably from a different species. ")
@@ -283,22 +285,25 @@ def analyse(fasta: Path, species: str, qnr_override: dict | None = None) -> dict
         for g, rec in chrom.items():
             ref = str(rec.seq).upper()
             cand = [h for h in hits if h["qseqid"] == g]
-            best = max(cand, key=lambda h: h["bitscore"]) if cand else None
+            qualifying = [h for h in cand if h["pident"] >= MIN_ID_CHROM and h["qcov"] >= MIN_COV_CHROM]
+            best = max(qualifying or cand, key=lambda h: h["bitscore"], default=None)
             ref_acc = rec.description.split("|")[-1].strip()
             info = {"found": False, "reference": ref_acc, "best_identity": round(best["pident"], 1) if best else None}
-            if best and best["pident"] >= MIN_ID_CHROM:
+            if qualifying:
                 info = {"found": True, "reference": ref_acc, "identity": round(best["pident"], 1), "coverage": round(100 * best["qcov"], 1),
                         "contig": names[best["sseqid"]], "strand": "+" if best["sstart"] <= best["send"] else "-"}
-                if best["qcov"] < MIN_COV:
-                    warnings.append(f"{g}: only {info['coverage']}% of the reference gene was covered (partial gene or contig break).")
                 if best["pident"] < WARN_ID_CHROM:
                     warnings.append(f"{g}: identity to the {REF_SPECIES[species]} reference is {info['identity']}%, lower than expected. "
                                     "Check the selected species and the assembly.")
                 region = _extract_region(seqs[best["sseqid"]], best)
                 gmap = _ref_to_region_map(region, ref)
             else:
-                warnings.append(f"{g} was not found (best match {best['pident'] if best else 0}% identity). "
-                                "Check the species, or the gene may be missing from the file.")
+                if best:
+                    info["mismatch_evidence"] = MISMATCH_EVIDENCE_MIN_ID <= best["pident"] < CP1_MIN_ID
+                    warnings.append(f"{g} was not detected. The best match had {best['pident']:g}% identity and "
+                                    f"{100 * best['qcov']:.1f}% reference coverage.")
+                else:
+                    warnings.append(f"{g} was not detected. No match was found in the submitted sequence.")
                 gmap = region = None
             genes[g] = info
             for gg, pos in POSITIONS:
@@ -326,7 +331,7 @@ def analyse(fasta: Path, species: str, qnr_override: dict | None = None) -> dict
         # genome can otherwise trigger a full-allele MLST search whose result
         # will be discarded. Missing genes alone must NOT take this shortcut.
         cp1 = checkpoint1_check(genes)
-        if total >= 1_000_000 and any(x["found"] and x["identity"] is not None for x in cp1["low"]):
+        if total >= 1_000_000 and any((x["found"] or x.get("mismatch_evidence")) and x["identity"] is not None for x in cp1["low"]):
             ms = _rejected_genome_mlst(species, cp1, lambda qp, tag: _blast(qp, asm, td, tag), td)
             return {"genes": genes, "positions": {}, "qnr": {}, "septatype": None,
                     "checkpoint1": cp1, "recN_codon": None, "recN_syn": None,

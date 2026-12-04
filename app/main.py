@@ -179,7 +179,7 @@ def _result(species, habitat, analysis, sep):
     # threshold (CP1_MIN_ID). Then nothing is called either: no sequence type, no phenotype, no checkpoints.
     # (A gene that was simply not found is different: that is a gene or assembly gap, and keeps the partial call below.)
     if analysis and cp1 and not cp1["applicable"]:
-        div = [x for x in cp1["low"] if x["found"] and x["identity"] is not None]
+        div = [x for x in cp1["low"] if (x["found"] or x.get("mismatch_evidence")) and x["identity"] is not None]
         if div:
             genes = ", ".join(f"{x['gene']} {x['identity']:g}%" for x in div)
             msg = (f"Please verify the species selected and resubmit. {genes} match the {SPECIES[species]} reference at less than "
