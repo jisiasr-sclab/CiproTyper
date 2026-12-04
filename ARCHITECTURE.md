@@ -54,7 +54,7 @@ Temporary files are created for the input, BLAST database and query sequences an
 
 septatype.py loads the selected species’ gyrA, parC and recN references. It creates a nucleotide BLAST database from the uploaded assembly and searches with blastn, an e-value limit of 1e-20, dust filtering disabled and at most 50 target sequences.
 
-For each gene, the highest-bitscore hit is used. A match must reach 75% identity to count as detected. Identity below 90% or coverage below 90% adds a warning. The matched region is extended to cover the reference ends plus a 30-base flank and reverse-complemented where necessary.
+For each gene, the highest-bitscore hit meeting both detection thresholds is used: at least 90% nucleotide identity and 95% reference gene coverage. A detected hit below 92% identity adds a warning. The matched region is extended to cover the reference ends plus a 30-base flank and reverse-complemented where necessary.
 
 Biopython aligns this region to the reference with a global PairwiseAligner: match 2, mismatch -3, gap opening -8, gap extension -1 and free end gaps. A target codon is read only if its three reference positions map to consecutive sequence bases. Gaps, ambiguous codons and stops are not turned into guessed amino acids.
 

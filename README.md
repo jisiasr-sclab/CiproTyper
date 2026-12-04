@@ -76,8 +76,8 @@ These values are the defaults in the supplied deployment code. (Table 2).
 | DNA content                          | At least 90% of sequence characters must be A, C, G, T                                                  |
 | Uploaded size                        | 10 MB per Predict file; gzip-expanded content is checked against 40 MB by default                                                  |
 | Pasted text                          | 10 MB                                                                                                   |
-| Chromosomal target search            | At least 75% nucleotide identity; BLAST e-value at most 1e-20                                           |
-| Warning on a detected target         | Identity below 90% or reference coverage below 90%                                                      |
+| Chromosomal target search            | At least 90% nucleotide identity and 95% reference coverage; BLAST E-value at most 1e-20                                           |
+| Warning on a detected target         | Identity below 92%                                                      |
 | Genome-length reference-scheme check | At least 1,000,000 bp; available MLST identity results must contain no missing locus or locus below 90% |
 | *qnrB2* and *qnrS1*                  | At least 80% identity and at least 90% reference coverage                                               |
 | Named ST                             | Seven exact allele calls and a matching seven-locus profile                                             |
