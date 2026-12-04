@@ -690,17 +690,19 @@ function referenceContacts(positions) {
   return positions.map(({position, residue, class: chemistry, fits_susceptible}) => {
     const item = {position, residue};
     if (residue === "K" || residue === "R")
-      return {...item, contact: "uncertain", text: "Positively charged amino acid. Its interaction with the complex is uncertain."};
+      return {...item, contact: "uncertain", text: "Positively charged amino acid / ?"};
     if (residue === "P")
-      return {...item, contact: "none", text: "Proline can disrupt the helix. No hydrogen bond to the bridge is expected."};
+      return {...item, contact: "none", text: "Helix breaker, no H-bond formation."};
     if (residue === "H")
-      return {...item, contact: "none", text: "No hydrogen bond to the bridge is expected."};
+      return {...item, contact: "none", text: "No hydrogen bond formation."};
     if (fits_susceptible && chemistry === "acidic (negative)")
-      return {...item, contact: "both", text: "The negatively charged side chain favours electrostatic attraction and can form a hydrogen bond with the water–Mg²⁺ bridge."};
+      return {...item, contact: "both", text: "Favourable electrostatic interactions and hydrogen bond formed with water-metal ion-cipro complex."};
     if (fits_susceptible || (position === "GyrA-87" && chemistry === "polar, hydroxyl group"))
-      return {...item, contact: "bond", text: "The side chain can form a hydrogen bond with a water molecule in the bridge."};
+      return {...item, contact: "bond", text: position === "GyrA-87"
+        ? "Hydrogen bond formed with water-metal ion-cipro complex."
+        : "Hydrogen bond formed with water-metal ion-ciprofloxacin complex."};
     return {...item, contact: "none", text: chemistry === "hydrophobic"
-      ? "Hydrophobic residue. No hydrogen bond to the bridge is expected."
+      ? "Hydrophobic residue, no possibility of hydrogen bond formation."
       : "No contact with the bridge is assigned at this position."};
   });
 }
