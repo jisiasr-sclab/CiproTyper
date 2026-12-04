@@ -27,7 +27,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from . import bvbrc, countries, grammar, persist, rules, septatype
-from .config import (CONSENT_VERSION, ADMIN_LOCK_S, ADMIN_MAX_FAILS, ADMIN_TOKEN, HABITATS, MAX_PASTE_MB, MAX_UPLOAD_MB, RATE_PREDICT_PER_HOUR,
+from .config import (CONSENT_VERSION, ADMIN_LOCK_S, ADMIN_MAX_FAILS, ADMIN_TOKEN, HABITATS, MAX_PASTE_MB, MAX_PREDICT_UPLOAD_MB, MAX_UPLOAD_MB, RATE_PREDICT_PER_HOUR,
                      RATE_SUBMIT_PER_HOUR, SOURCES, SPECIES, VERSION)
 
 def _raise_form_field_limit(limit: int) -> None:
@@ -52,11 +52,14 @@ def _raise_form_field_limit(limit: int) -> None:
 _raise_form_field_limit((MAX_PASTE_MB + 1) * 1024 * 1024)         # a little above MAX_PASTE_MB for the other form text
 
 
-def _pasted(sequence: str) -> str:
+def _pasted(sequence: str, upload_mb: int = MAX_UPLOAD_MB) -> str:
     """A pasted sequence as FASTA text, refused above MAX_PASTE_MB."""
     text = sequence if sequence.lstrip().startswith(">") else ">pasted\n" + sequence
     if len(text) > MAX_PASTE_MB * 1024 * 1024:
-        raise HTTPException(413, f"Pasted sequence is larger than {MAX_PASTE_MB} MB. Upload it as a file instead (up to {MAX_UPLOAD_MB} MB).")
+        message = f"Pasted sequence is larger than {MAX_PASTE_MB} MB."
+        if upload_mb > MAX_PASTE_MB:
+            message += f" Upload it as a file instead (up to {upload_mb} MB)."
+        raise HTTPException(413, message)
     return text
 
 
@@ -121,20 +124,21 @@ def _analyse_text(text: str, species: str, qnr: dict, name: str = "pasted"):
         BLAST_SLOTS.release()
 
 
-def _read_upload(file: UploadFile) -> str | bytes:
-    limit = MAX_UPLOAD_MB * 1024 * 1024
+def _read_upload(file: UploadFile, max_mb: int = MAX_UPLOAD_MB) -> str | bytes:
+    limit = max_mb * 1024 * 1024
     buf, size = io.BytesIO(), 0
     while chunk := file.file.read(1 << 20):
         size += len(chunk)
         if size > limit:
-            raise HTTPException(413, f"File is larger than {MAX_UPLOAD_MB} MB.")
+            raise HTTPException(413, f"File is larger than {max_mb} MB.")
         buf.write(chunk)
     data = buf.getvalue()
     if (file.filename or "").endswith(".gz") or data[:2] == b"\x1f\x8b":
         import gzip
         try:
-            data = gzip.decompress(data)
-        except OSError:
+            with gzip.GzipFile(fileobj=io.BytesIO(data)) as stream:
+                data = stream.read(4 * limit + 1)
+        except (OSError, EOFError):
             raise HTTPException(400, "Could not decompress the .gz file.")
         if len(data) > 4 * limit:
             raise HTTPException(413, "Decompressed file is too large.")
@@ -361,7 +365,7 @@ def meta():
             "sources": [{"key": k, "label": l, "short": sh} for k, l, sh in SOURCES], "countries": sorted(countries.COUNTRIES),
             "counts": {"genomes": n, "species": nsp, "septatypes": nsep, "countries": ncountry, "community": ncomm,
                        "resistant": nr, "susceptible": ns, "clonal_groups": nclonal},
-            "references": septatype.refs_status(), "max_upload_mb": MAX_UPLOAD_MB, "max_paste_mb": MAX_PASTE_MB, "consent_version": CONSENT_VERSION,
+            "references": septatype.refs_status(), "max_upload_mb": MAX_UPLOAD_MB, "max_predict_upload_mb": MAX_PREDICT_UPLOAD_MB, "max_paste_mb": MAX_PASTE_MB, "consent_version": CONSENT_VERSION,
             "curation_enabled": bool(ADMIN_TOKEN), "facets": rules.facets()}
 
 
@@ -371,9 +375,9 @@ def predict_upload(file: UploadFile | None = File(None), sequence: str = Form(""
                    habitat: str = Form("ALL"), qnrB2: str = Form("auto"), qnrS1: str = Form("auto")):
     _check(species, habitat)
     if file is not None and file.filename:
-        text = _read_upload(file)
+        text = _read_upload(file, MAX_PREDICT_UPLOAD_MB)
     elif sequence.strip():
-        text = _pasted(sequence)
+        text = _pasted(sequence, MAX_PREDICT_UPLOAD_MB)
     else:
         raise HTTPException(400, "Provide a FASTA file or paste sequence.")
     analysis = _analyse_text(text, species, {"qnrB2": qnrB2, "qnrS1": qnrS1})

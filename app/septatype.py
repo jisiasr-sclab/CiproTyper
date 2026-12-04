@@ -351,7 +351,7 @@ def analyse(fasta: Path, species: str, qnr_override: dict | None = None) -> dict
                           }
         if total < 1_000_000 and not any(qnr_override.get(k) for k in ("qnrB2", "qnrS1")):
             warnings.append("The input is smaller than a bacterial genome. qnr 'absent' only means no qnr "
-                            "sequence was in the file. Set qnrB/qnrS manually if you know them.")
+                            "sequence was in the file. Set the status of qnrB2 and qnrS1 manually if known.")
 
         # MLST: never lets a typing problem break the prediction
         ms = None
