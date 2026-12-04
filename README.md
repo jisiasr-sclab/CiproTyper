@@ -55,7 +55,7 @@ Table 1 shows how to enter a sample.
 
 | **Input mode** | **What to provide**                                                            |
 |----------------|--------------------------------------------------------------------------------|
-| Upload file    | Assembled nucleotide FASTA, optionally gzip-compressed; up to 60 MB by default |
+| Upload file    | Assembled nucleotide FASTA, optionally gzip-compressed; up to 10 MB per Predict file |
 | Paste sequence | Nucleotide sequence or FASTA text; up to 10 MB by default                      |
 | Batch          | Up to 10 assembly files, processed one after another                           |
 | BV-BRC ID      | Up to 10 genome IDs, separated by spaces, commas or new lines                  |
@@ -74,7 +74,7 @@ These values are the defaults in the supplied deployment code. (Table 2).
 | **Check**                            | **Current rule**                                                                                        |
 |--------------------------------------|---------------------------------------------------------------------------------------------------------|
 | DNA content                          | At least 90% of sequence characters must be A, C, G, T                                                  |
-| Uploaded size                        | 60 MB; gzip-expanded content is checked against 240 MB                                                  |
+| Uploaded size                        | 10 MB per Predict file; gzip-expanded content is checked against 40 MB by default                                                  |
 | Pasted text                          | 10 MB                                                                                                   |
 | Chromosomal target search            | At least 75% nucleotide identity; BLAST e-value at most 1e-20                                           |
 | Warning on a detected target         | Identity below 90% or reference coverage below 90%                                                      |
