@@ -769,9 +769,9 @@ INIT.theory = async () => {
       return;
     }
     if (!recordedTetratype(t)) {
-      $("#t-kv").innerHTML += "<dt>Repository</dt><dd>No matching isolates</dd><dt>Checkpoint 1</dt><dd>Not evaluated here</dd>";
+      $("#t-kv").innerHTML += "<dt>Repository</dt><dd>No matching isolates</dd><dt>Checkpoint 1</dt><dd>Unknown</dd>";
       const notes = POS.slice(0, 4).map(([, position], i) => ({
-        position, residue: t[i], contact: "uncertain", text: "Contact unknown for this tetratype."
+        position, residue: t[i], contact: "uncertain", text: "Hydrogen bonding and electrostatic interaction at this position have not been established for this tetratype."
       }));
       drawPocket(notes);
       $("#t-why").innerHTML = contactNotes(notes);
@@ -784,7 +784,7 @@ INIT.theory = async () => {
       const notes = referenceContacts(details.positions);
       drawPocket(notes);
       const {call, applied} = details.checkpoints.residues;
-      $("#t-kv").innerHTML += `<dt>Repository</dt><dd>Recorded</dd><dt>Checkpoint 1</dt><dd>${cpBadge(applied ? call : null)}</dd>`;
+      $("#t-kv").innerHTML += `<dt>Repository</dt><dd>Recorded</dd><dt>Checkpoint 1</dt><dd>${applied && (call === "Susceptible" || call === "Resistant") ? cpBadge(call) : "Unknown"}</dd>`;
       $("#t-why").innerHTML = contactNotes(notes);
     } catch (e) {
       if (id === request) $("#t-why").textContent = e.message;
