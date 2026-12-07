@@ -332,7 +332,7 @@ function renderResult(r, extra) {
     h += `<h3>No call could be made</h3><p>${a && a.checkpoint1 && !a.checkpoint1.applicable ? "Checkpoint 1 is inconclusive and checkpoints 2 and 3 have nothing to go on. See the notes below." : "A complete ciprotype could not be built from this input."}</p>`;
   } else {
     const sitesTxt = (p.reference_sites || []).map(x => `${SITE_LC[x.habitat] || String(x.habitat).toLowerCase()} ${x.n}`).join(", ");
-    const cs = p.reference_countries || [], top = cs.slice(0, 3).map(x => `${esc(x.country)} ${x.n}`).join(", ");
+    const cs = p.reference_countries || [], top = cs.slice(0, 3).map(x => `${esc(x.country)} (${x.n})`).join(", ");
     const countryTxt = !cs.length ? "" : cs.length === 1 ? `, all from ${esc(cs[0].country)}` : `, from ${top}${cs.length > 3 ? ` and ${cs.length - 3} other ${cs.length - 3 === 1 ? "country" : "countries"}` : ""}`;
     const basis = p.tier === "database" ? `This ciprotype is in <b>${fmt(p.n_isolates)}</b> reference isolates (${esc(sitesTxt)})${countryTxt}.`
       : p.tier === "database_other_site" ? `Not seen for this isolation source. It is in <b>${fmt(p.n_isolates)}</b> reference isolates from other sources (${esc(sitesTxt)})${countryTxt}.`
@@ -353,12 +353,16 @@ function renderResult(r, extra) {
     }
     if (p.known) {
       h += `<p class="stat">${fmt(p.n_resistant)} resistant, ${fmt(p.n_susceptible)} susceptible.</p>${bar(p.n_resistant, p.n_susceptible)}`;
-      if (p.reference_sts && p.reference_sts.length) {
-        const mine = ml && ml.st;
-        h += `<h3>Those reference isolates, by ST</h3><div class="scroll"><table><tr><th>ST</th><th>Isolates</th><th>Resistant</th><th>Susceptible</th><th></th></tr>${p.reference_sts.map(x => `<tr><td class="mono">${esc(x.st)}</td><td class="stat">${x.n}</td><td class="stat">${x.n_resistant}</td><td class="stat">${x.n_susceptible}</td><td>${mine && x.st === mine ? "<b>your genome</b>" : ""}</td></tr>`).join("")}</table></div>`;
-        if (mine && !p.reference_sts.some(x => x.st === mine)) h += `<p class="muted small">Your genome (${esc(mine)}) is not one of these STs.</p>`;
+      const hasSt = p.reference_sts && p.reference_sts.length;
+      if (hasSt || cs.length) {
+        const cipLabel = p.septatype ? p.septatype.replace(/-/g, "") : "Ciprotype";
+        h += `<h3>${esc(cipLabel)} distribution in the repository</h3>`;
       }
-      if (cs.length) h += `<details><summary>Those reference isolates, by country and source</summary><div class="scroll"><table><tr><th>Country</th><th>Isolates</th><th>Source and phenotype</th></tr>${cs.map(x => `<tr><td>${esc(x.country)}</td><td class="stat">${x.n}</td><td>${Object.entries(x.site_phenotypes || {}).sort((a, b) => b[1].n - a[1].n).map(([k, v]) => { const nm = String(SITE_LC[k] || k); return `<span class="nw">${esc(nm.charAt(0).toUpperCase() + nm.slice(1))} ${v.n} (R-${v.r}, S-${v.s})</span>`; }).join(", ")}</td></tr>`).join("")}</table></div></details>`;
+      if (hasSt) {
+        const mine = ml && ml.st;
+        h += `<details><summary>ST specific ciprofloxacin phenotype</summary><div class="scroll"><table><tr><th>ST</th><th>Isolates</th><th>Resistant</th><th>Susceptible</th><th></th></tr>${p.reference_sts.map(x => `<tr><td class="mono">${esc(x.st)}</td><td class="stat">${x.n}</td><td class="stat">${x.n_resistant}</td><td class="stat">${x.n_susceptible}</td><td>${mine && x.st === mine ? "<b>your genome</b>" : ""}</td></tr>`).join("")}</table></div>${mine && !p.reference_sts.some(x => x.st === mine) ? `<p class="muted small">Your genome (${esc(mine)}) is not one of these STs.</p>` : ""}</details>`;
+      }
+      if (cs.length) h += `<details><summary>Country- and source-specific</summary><div class="scroll"><table><tr><th>Country</th><th>Isolates</th><th>Source and phenotype</th></tr>${cs.map(x => `<tr><td>${esc(x.country)}</td><td class="stat">${x.n}</td><td>${Object.entries(x.site_phenotypes || {}).sort((a, b) => b[1].n - a[1].n).map(([k, v]) => { const nm = String(SITE_LC[k] || k); return `<span class="nw">${esc(nm.charAt(0).toUpperCase() + nm.slice(1))} ${v.n} (R-${v.r}, S-${v.s})</span>`; }).join(", ")}</td></tr>`).join("")}</table></div></details>`;
     } else if (p.similar && p.similar.length) {
       h += `<p class="muted" style="margin-top:12px">Known ciprotypes with the same GyrA/ParC residues:</p><div class="scroll"><table><tr><th>Ciprotype</th><th>Isolates</th><th>Resistant</th><th>Susceptible</th></tr>${p.similar.map(x => `<tr><td class="mono">${esc(x.septatype)}</td><td>${x.n_isolates}</td><td>${x.n_resistant}</td><td>${x.n_susceptible}</td></tr>`).join("")}</table></div>`;
     }
@@ -696,11 +700,9 @@ function referenceContacts(positions) {
     if (residue === "H")
       return {...item, contact: "none", text: "No hydrogen bond formation."};
     if (fits_susceptible && chemistry === "acidic (negative)")
-      return {...item, contact: "both", text: "Favourable electrostatic interactions and hydrogen bond formed with water-metal ion-cipro complex."};
+      return {...item, contact: "both", text: "Favourable electrostatic interactions and hydrogen bond formed with water-metal ion-ciprofloxacin complex."};
     if (fits_susceptible || (position === "GyrA-87" && chemistry === "polar, hydroxyl group"))
-      return {...item, contact: "bond", text: position === "GyrA-87"
-        ? "Hydrogen bond formed with water-metal ion-cipro complex."
-        : "Hydrogen bond formed with water-metal ion-ciprofloxacin complex."};
+      return {...item, contact: "bond", text: "Hydrogen bond formed with water-metal ion-ciprofloxacin complex."};
     if (chemistry === "hydrophobic")
       return {...item, contact: "none", text: position === "ParC-84"
         ? "Hydrophobic residue, no hydrogen bond formation."
@@ -748,8 +750,8 @@ function drawPocket(svg, items) {
       <text x="${x}" y="${i%2 ? y+46 : y-36}" font-size="14.5" font-weight="600" fill="var(--ink)">${esc(item.position)}</text></g>`;
   }).join("");
   const sideLabels = items.length ? `<g font-size="12" font-weight="600" fill="var(--muted)" letter-spacing="0.06em">
-    <text x="28" y="138" transform="rotate(-90 28 138)">GYRA QRDR</text>
-    <text x="552" y="138" transform="rotate(90 552 138)">PARC QRDR</text></g>` : "";
+    <text x="28" y="138" transform="rotate(-90 28 138)">GyrA QRDR</text>
+    <text x="552" y="138" transform="rotate(90 552 138)">ParC QRDR</text></g>` : "";
   svg.innerHTML = `<defs><marker id="${markerId}" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M1 1 L6 4 L1 7" fill="none" stroke="var(--blue)" stroke-width="1.5"/></marker></defs>
     <g text-anchor="middle" fill="var(--ink)">${sideLabels}${spokes}
       <circle cx="${cx}" cy="${cy}" r="${radius+6}" fill="none" stroke="var(--blue)" stroke-width="1.2" stroke-dasharray="3 4" opacity="0.45"/>
