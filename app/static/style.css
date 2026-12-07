@@ -372,9 +372,9 @@ table.rtab.cp1 td.nw{text-align:left}
 }
 
 #cp1-static .rl.obs{color:var(--res)}
-#t-interactions .pick{margin:8px 0 16px}
-#t-custom{font-family:var(--mono)}
-#t-order{display:block;color:var(--muted);margin-top:4px}
+.qrdr-interactions .pick{margin:8px 0 16px}
+.qrdr-interactions .tetra-input{font-family:var(--mono)}
+.qrdr-interactions .tetra-order{display:block;color:var(--muted);margin-top:4px}
 .contact-key{display:flex;flex-wrap:wrap;gap:5px 16px;margin-top:8px;font-size:.83rem}
 .contact-key span{display:inline-flex;align-items:center;gap:5px}
 .contact-key b{color:var(--blue);font-size:1.1rem}
@@ -384,9 +384,9 @@ table.rtab.cp1 td.nw{text-align:left}
 .crit.checkpoint-rule{opacity:1}
 .h-symbol{white-space:nowrap}
 
-#t-interactions .t-controls{display:grid;grid-template-columns:1.2fr 1fr;gap:12px 20px;margin:16px 0}
-#t-interactions .bridge-figure{margin:0}
-@media(max-width:860px){#t-interactions .t-controls{grid-template-columns:1fr}}
+.qrdr-interactions .t-controls{display:grid;grid-template-columns:1.2fr 1fr;gap:12px 20px;margin:16px 0}
+.qrdr-interactions .bridge-figure{margin:0}
+@media(max-width:860px){.qrdr-interactions .t-controls{grid-template-columns:1fr}}
 #presult{--muted:var(--ink)}
 #presult .crit.dim,#presult .rl small{opacity:1}
 @media(prefers-reduced-motion:no-preference){

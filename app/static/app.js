@@ -597,6 +597,7 @@ async function loadMap() {
 }
 INIT.analyze = async () => {
   await refreshMeta();
+  initTetratypePanel($("#a-interactions"), "analyze-");
   $("#a-sp").innerHTML = opts(Object.entries(SP)); $("#a-sp").onchange = loadBars; loadBars();
   $("#g-sp").innerHTML = opts(Object.entries(SP), "All");
   $("#dl-st2").innerHTML = dl(META.facets.st);
@@ -717,7 +718,8 @@ function resultContactNotes(p) {
   return existing.length ? contactNotes(existing.map(m => ({...m, text: m.text.replace(/Mg2\+/g, "Mg²⁺")}))) : "";
 }
 
-function drawPocket(items) {
+function drawPocket(svg, items) {
+  const markerId = svg.id + "-contact-arrow";
   const nodes = [[90, 62], [90, 207], [490, 62], [490, 207]];
   const cx = 290, cy = 134, radius = 77;
   const spokes = items.map((item, i) => {
@@ -729,7 +731,7 @@ function drawPocket(items) {
     let marks;
     if (both || item.contact === "bond") {
       marks = line(both ? -5 : 0, 'stroke="var(--blue)" stroke-width="3" stroke-linecap="round" stroke-dasharray="1 7"');
-      if (both) marks += line(5, 'stroke="var(--blue)" stroke-width="2" marker-start="url(#contact-arrow)" marker-end="url(#contact-arrow)"');
+      if (both) marks += line(5, `stroke="var(--blue)" stroke-width="2" marker-start="url(#${markerId})" marker-end="url(#${markerId})"`);
     } else {
       marks = `<text x="${(a[0]+b[0])/2}" y="${(a[1]+b[1])/2+8}" font-size="25" font-weight="700" fill="var(--ink)">${item.contact === "uncertain" ? "?" : "×"}</text>`;
     }
@@ -738,58 +740,64 @@ function drawPocket(items) {
       <text x="${x}" y="${y+8}" font-size="23" font-weight="700">${esc(item.residue)}</text>
       <text x="${x}" y="${i%2 ? y+47 : y-37}" font-size="16">${esc(item.position)}</text></g>`;
   }).join("");
-  $("#pocket").innerHTML = `<defs><marker id="contact-arrow" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M1 1 L6 4 L1 7" fill="none" stroke="var(--blue)" stroke-width="1.5"/></marker></defs>
+  svg.innerHTML = `<defs><marker id="${markerId}" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M1 1 L6 4 L1 7" fill="none" stroke="var(--blue)" stroke-width="1.5"/></marker></defs>
     <g text-anchor="middle" fill="var(--ink)">${spokes}<circle cx="${cx}" cy="${cy}" r="${radius}" fill="var(--paper)" stroke="var(--blue)" stroke-width="2"/>
       <text x="${cx}" y="116" font-size="23" font-weight="700">Mg²⁺</text>
       <text x="${cx}" y="142" font-size="16">+ 4 H₂O</text><text x="${cx}" y="165" font-size="16">+ ciprofloxacin</text></g>`;
 }
 
-INIT.theory = async () => {
-  const st = $("#cp1-static"); if (st) st.innerHTML = cp1Static();
-  await refreshMeta();
-  $("#t-sp").innerHTML = opts(Object.entries(SP));
-  const input = $("#t-custom"), species = $("#t-sp"), choices = $("#t-pick");
+function initTetratypePanel(panel, prefix = "") {
+  const content = $("#qrdr-panel").content.cloneNode(true);
+  const input = $("#t-custom", content), species = $("#t-sp", content), choices = $("#t-pick", content);
+  const summary = $("#t-kv", content), explanation = $("#t-why", content), svg = $("#pocket", content);
+  if (prefix) {
+    for (const attr of ["id", "for", "aria-describedby"]) {
+      for (const el of $$(`[${attr}]`, content)) el.setAttribute(attr, prefix + el.getAttribute(attr));
+    }
+  }
+  panel.replaceChildren(content);
+  species.innerHTML = opts(Object.entries(SP));
   let request = 0, selection = 0;
   function clearReading(message = "") {
     ++request;
-    drawPocket([]);
-    $("#t-kv").innerHTML = "";
-    $("#t-why").textContent = message;
-    $$("#t-pick button").forEach(b => b.classList.remove("on"));
+    drawPocket(svg, []);
+    summary.innerHTML = "";
+    explanation.textContent = message;
+    $$("button", choices).forEach(b => b.classList.remove("on"));
   }
   async function showTetra(t) {
     clearReading();
     if (!/^[ACDEFGHIKLMNPQRSTVWY]{4}$/.test(t)) {
-      $("#t-why").textContent = t ? "Enter four one-letter amino acid codes." : "";
+      explanation.textContent = t ? "Enter four one-letter amino acid codes." : "";
       return;
     }
     const id = request;
     const residues = t.split("").join("-");
-    $("#t-kv").innerHTML = `<dt>Tetratype</dt><dd class="mono">${esc(residues)}</dd>`;
+    summary.innerHTML = `<dt>Tetratype</dt><dd class="mono">${esc(residues)}</dd>`;
     if (!META.facets || !Array.isArray(META.facets.tetratype)) {
-      $("#t-why").textContent = "The repository list is unavailable.";
+      explanation.textContent = "The repository list is unavailable.";
       return;
     }
     if (!recordedTetratype(t)) {
-      $("#t-kv").innerHTML += "<dt>Repository</dt><dd>No matching isolates</dd><dt>Checkpoint 1</dt><dd>Unknown</dd>";
+      summary.innerHTML += "<dt>Repository</dt><dd>No matching isolates</dd><dt>Checkpoint 1</dt><dd>Unknown</dd>";
       const notes = POS.slice(0, 4).map(([, position], i) => ({
         position, residue: t[i], contact: "uncertain", text: "Hydrogen bonding and electrostatic interaction at this position have not been established for this tetratype."
       }));
-      drawPocket(notes);
-      $("#t-why").innerHTML = contactNotes(notes);
+      drawPocket(svg, notes);
+      explanation.innerHTML = contactNotes(notes);
       return;
     }
-    $$("#t-pick button").forEach(b => b.classList.toggle("on", b.dataset.t === t));
+    $$("button", choices).forEach(b => b.classList.toggle("on", b.dataset.t === t));
     try {
       const details = await api("/api/v1/grammar?" + new URLSearchParams({residues:t, species:species.value}));
       if (id !== request) return;
       const notes = referenceContacts(details.positions);
-      drawPocket(notes);
+      drawPocket(svg, notes);
       const {call, applied} = details.checkpoints.residues;
-      $("#t-kv").innerHTML += `<dt>Repository</dt><dd>Recorded</dd><dt>Checkpoint 1</dt><dd>${applied && (call === "Susceptible" || call === "Resistant") ? cpBadge(call) : "Unknown"}</dd>`;
-      $("#t-why").innerHTML = contactNotes(notes);
+      summary.innerHTML += `<dt>Repository</dt><dd>Recorded</dd><dt>Checkpoint 1</dt><dd>${applied && (call === "Susceptible" || call === "Resistant") ? cpBadge(call) : "Unknown"}</dd>`;
+      explanation.innerHTML = contactNotes(notes);
     } catch (e) {
-      if (id === request) $("#t-why").textContent = e.message;
+      if (id === request) explanation.textContent = e.message;
     }
   }
   const pick = async () => {
@@ -803,7 +811,7 @@ INIT.theory = async () => {
       r.rows.forEach(({tetratype, n_isolates}) => counts.set(tetratype, (counts.get(tetratype) || 0) + n_isolates));
       const top = [...counts].sort((a,b) => b[1]-a[1]).slice(0,8).map(([k]) => k.replace(/-/g,""));
       choices.innerHTML = top.map(t => `<button type="button" data-t="${esc(t)}">${esc(t.split("").join("-"))}</button>`).join("");
-      $$("#t-pick button").forEach(b => b.onclick = () => { input.value = ""; showTetra(b.dataset.t); });
+      $$("button", choices).forEach(b => b.onclick = () => { input.value = ""; showTetra(b.dataset.t); });
       if (input.value) return;
       if (top.length) showTetra(top[0]);
       else clearReading("No reference tetratypes for this species.");
@@ -817,6 +825,11 @@ INIT.theory = async () => {
     showTetra(t);
   };
   pick();
+}
+INIT.theory = async () => {
+  const st = $("#cp1-static"); if (st) st.innerHTML = cp1Static();
+  await refreshMeta();
+  initTetratypePanel($("#t-interactions"));
   try {
     const aa = await api("/api/v1/aminoacids");
     $("#t-aa").innerHTML = `<tr><th>Residue</th><th>Name</th><th>Hydrophobicity</th><th>Class</th></tr>` + aa.rows.sort((a, b) => b.hydrophobicity - a.hydrophobicity).map(x => `<tr><td class="mono">${x.aa}</td><td>${esc(x.name)}</td><td class="stat">${x.hydrophobicity.toFixed(2)}</td><td>${esc(x.class)}</td></tr>`).join("");
