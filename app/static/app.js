@@ -684,10 +684,9 @@ function recordedTetratype(t) {
   return META?.facets?.tetratype?.some(([pattern, count]) => pattern === key && count > 0);
 }
 
-// Translate the existing checkpoint table annotations into the wording of the model.
+// Translate the checkpoint 1 table annotations into the exact residue-level wording for any tetratype.
 function referenceContacts(positions) {
-  const t = positions.map(x => x.residue).join("");
-  if (positions.length !== 4 || !recordedTetratype(t)) return [];
+  if (!Array.isArray(positions) || positions.length !== 4) return [];
   return positions.map(({position, residue, class: chemistry, fits_susceptible}) => {
     const item = {position, residue};
     if (residue === "K" || residue === "R")
@@ -702,9 +701,11 @@ function referenceContacts(positions) {
       return {...item, contact: "bond", text: position === "GyrA-87"
         ? "Hydrogen bond formed with water-metal ion-cipro complex."
         : "Hydrogen bond formed with water-metal ion-ciprofloxacin complex."};
-    return {...item, contact: "none", text: chemistry === "hydrophobic"
-      ? "Hydrophobic residue, no possibility of hydrogen bond formation."
-      : "No contact with the bridge is assigned at this position."};
+    if (chemistry === "hydrophobic")
+      return {...item, contact: "none", text: position === "ParC-84"
+        ? "Hydrophobic residue, no hydrogen bond formation."
+        : "Hydrophobic residue, no possibility of hydrogen bond formation."};
+    return {...item, contact: "none", text: "No contact with the bridge is assigned at this position."};
   });
 }
 
@@ -720,30 +721,41 @@ function resultContactNotes(p) {
 
 function drawPocket(svg, items) {
   const markerId = svg.id + "-contact-arrow";
-  const nodes = [[90, 62], [90, 207], [490, 62], [490, 207]];
-  const cx = 290, cy = 134, radius = 77;
+  const nodes = [[98, 62], [98, 206], [482, 62], [482, 206]];
+  const cx = 290, cy = 134, radius = 76;
   const spokes = items.map((item, i) => {
     const [x, y] = nodes[i], dx = cx - x, dy = cy - y, length = Math.hypot(dx, dy);
     const ux = dx / length, uy = dy / length;
-    const a = [x + 30 * ux, y + 30 * uy], b = [cx - radius * ux, cy - radius * uy];
+    const a = [x + 30 * ux, y + 30 * uy], b = [cx - (radius + 6) * ux, cy - (radius + 6) * uy];
+    const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
     const line = (offset, attr) => `<line x1="${a[0]-uy*offset}" y1="${a[1]+ux*offset}" x2="${b[0]-uy*offset}" y2="${b[1]+ux*offset}" ${attr}/>`;
-    const both = item.contact === "both";
+    const both = item.contact === "both", bond = item.contact === "bond", uncertain = item.contact === "uncertain";
+    const fill = (both || bond) ? "#eef5fc" : uncertain ? "#fef8ec" : "#fdf2f2";
+    const stroke = (both || bond) ? "var(--blue)" : uncertain ? "#b45309" : "var(--res)";
+    const textCol = (both || bond) ? "var(--blue)" : uncertain ? "#92400e" : "var(--res)";
     let marks;
-    if (both || item.contact === "bond") {
+    if (both || bond) {
       marks = line(both ? -5 : 0, 'stroke="var(--blue)" stroke-width="3" stroke-linecap="round" stroke-dasharray="1 7"');
       if (both) marks += line(5, `stroke="var(--blue)" stroke-width="2" marker-start="url(#${markerId})" marker-end="url(#${markerId})"`);
     } else {
-      marks = `<text x="${(a[0]+b[0])/2}" y="${(a[1]+b[1])/2+8}" font-size="25" font-weight="700" fill="var(--ink)">${item.contact === "uncertain" ? "?" : "×"}</text>`;
+      marks = line(0, `stroke="${stroke}" stroke-width="1.4" stroke-dasharray="4 5" opacity="0.35"`)
+        + `<circle cx="${mx}" cy="${my}" r="14" fill="var(--white)" stroke="${stroke}" stroke-width="1.3" opacity="0.95"/>`
+        + `<text x="${mx}" y="${my+7}" font-size="20" font-weight="700" fill="${textCol}">${uncertain ? "?" : "×"}</text>`;
     }
     return `<g><title>${esc(item.position)} · ${esc(item.residue)}. ${esc(item.text)}</title>${marks}
-      <circle cx="${x}" cy="${y}" r="27" fill="var(--white)" stroke="var(--blue)" stroke-width="2"/>
-      <text x="${x}" y="${y+8}" font-size="23" font-weight="700">${esc(item.residue)}</text>
-      <text x="${x}" y="${i%2 ? y+47 : y-37}" font-size="16">${esc(item.position)}</text></g>`;
+      <circle cx="${x}" cy="${y}" r="27" fill="${fill}" stroke="${stroke}" stroke-width="2.2"/>
+      <text x="${x}" y="${y+8}" font-size="23" font-weight="700" fill="${textCol}">${esc(item.residue)}</text>
+      <text x="${x}" y="${i%2 ? y+46 : y-36}" font-size="14.5" font-weight="600" fill="var(--ink)">${esc(item.position)}</text></g>`;
   }).join("");
+  const sideLabels = items.length ? `<g font-size="12" font-weight="600" fill="var(--muted)" letter-spacing="0.06em">
+    <text x="28" y="138" transform="rotate(-90 28 138)">GYRA QRDR</text>
+    <text x="552" y="138" transform="rotate(90 552 138)">PARC QRDR</text></g>` : "";
   svg.innerHTML = `<defs><marker id="${markerId}" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M1 1 L6 4 L1 7" fill="none" stroke="var(--blue)" stroke-width="1.5"/></marker></defs>
-    <g text-anchor="middle" fill="var(--ink)">${spokes}<circle cx="${cx}" cy="${cy}" r="${radius}" fill="var(--paper)" stroke="var(--blue)" stroke-width="2"/>
-      <text x="${cx}" y="116" font-size="23" font-weight="700">Mg²⁺</text>
-      <text x="${cx}" y="142" font-size="16">+ 4 H₂O</text><text x="${cx}" y="165" font-size="16">+ ciprofloxacin</text></g>`;
+    <g text-anchor="middle" fill="var(--ink)">${sideLabels}${spokes}
+      <circle cx="${cx}" cy="${cy}" r="${radius+6}" fill="none" stroke="var(--blue)" stroke-width="1.2" stroke-dasharray="3 4" opacity="0.45"/>
+      <circle cx="${cx}" cy="${cy}" r="${radius}" fill="var(--paper)" stroke="var(--blue)" stroke-width="2.2"/>
+      <text x="${cx}" y="116" font-size="23" font-weight="700" fill="var(--blue)">Mg²⁺</text>
+      <text x="${cx}" y="141" font-size="15.5">+ 4 H₂O</text><text x="${cx}" y="164" font-size="15.5">+ ciprofloxacin</text></g>`;
 }
 
 function initTetratypePanel(panel, prefix = "") {
@@ -778,15 +790,7 @@ function initTetratypePanel(panel, prefix = "") {
       explanation.textContent = "The repository list is unavailable.";
       return;
     }
-    if (!recordedTetratype(t)) {
-      summary.innerHTML += "<dt>Repository</dt><dd>No matching isolates</dd><dt>Checkpoint 1</dt><dd>Unknown</dd>";
-      const notes = POS.slice(0, 4).map(([, position], i) => ({
-        position, residue: t[i], contact: "uncertain", text: "Hydrogen bonding and electrostatic interaction at this position have not been established for this tetratype."
-      }));
-      drawPocket(svg, notes);
-      explanation.innerHTML = contactNotes(notes);
-      return;
-    }
+    const inRepo = recordedTetratype(t);
     $$("button", choices).forEach(b => b.classList.toggle("on", b.dataset.t === t));
     try {
       const details = await api("/api/v1/grammar?" + new URLSearchParams({residues:t, species:species.value}));
@@ -794,7 +798,11 @@ function initTetratypePanel(panel, prefix = "") {
       const notes = referenceContacts(details.positions);
       drawPocket(svg, notes);
       const {call, applied} = details.checkpoints.residues;
-      summary.innerHTML += `<dt>Repository</dt><dd>Recorded</dd><dt>Checkpoint 1</dt><dd>${applied && (call === "Susceptible" || call === "Resistant") ? cpBadge(call) : "Unknown"}</dd>`;
+      const repoText = inRepo
+        ? "Recorded"
+        : `<span class="repo-absent">Absent in the natural isolates of our repository</span>`;
+      const cpHtml = applied && (call === "Susceptible" || call === "Resistant") ? cpBadge(call) : cpBadge("Inconclusive");
+      summary.innerHTML += `<dt>Repository</dt><dd>${repoText}</dd><dt>Checkpoint 1</dt><dd>${cpHtml}</dd>`;
       explanation.innerHTML = contactNotes(notes);
     } catch (e) {
       if (id === request) explanation.textContent = e.message;
