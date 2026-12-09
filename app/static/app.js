@@ -503,7 +503,7 @@ async function loadBrowse() {
     const arrow = k => BS.sort === k ? (BS.desc ? " &#9660;" : " &#9650;") : "";
     const th = (k, t, rs = "") => `<th class="sort" data-k="${k}"${rs ? ` rowspan="2"` : ""}>${t}${arrow(k)}</th>`;
     const pubLink = u => u ? `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(u.replace(/^https?:\/\//, ""))}</a>` : "-";
-    $("#btable").innerHTML = `<thead><tr>${th("genome_id", "Genome ID", 1)}${th("species", "Species and source", 1)}${th("country", "Country", 1)}${th("st", "ST", 1)}${th("septatype", "Ciprotype", 1)}${th("pred", "Ciprotyper predicted phenotype", 1)}<th class="grp" colspan="2">BV-BRC Phenotype Info</th>${th("submitter", "Submitter", 1)}${th("date", "Date", 1)}${th("affiliation", "Affiliation", 1)}<th rowspan="2">Publication</th></tr>
+    $("#btable").innerHTML = `<thead><tr>${th("genome_id", "Genome ID", 1)}${th("species", "Species and source", 1)}${th("country", "Country", 1)}${th("st", "ST", 1)}${th("septatype", "Ciprotype", 1)}${th("pred", "Ciprotyper predicted phenotype", 1)}<th class="grp" colspan="2">BV-BRC Phenotype Info</th>${th("submitter", "Submitted to CiproTyper", 1)}${th("date", "Date", 1)}${th("affiliation", "Affiliation", 1)}<th rowspan="2">Publication</th></tr>
       <tr>${th("lab", "Lab")}${th("bv", "Computationally predicted")}</tr></thead><tbody>` +
       (d.rows.length ? d.rows.map(r => `<tr>
         <td class="nw">${r.bvbrc_url ? `<a href="${esc(r.bvbrc_url)}" target="_blank" rel="noopener">${esc(r.genome_id)}</a>` : esc(r.genome_id)}<span class="alias">${speciesText(r.genome_name || r.isolate_name)}</span></td>
@@ -639,12 +639,42 @@ INIT.submit = () => {
   $("#s-sp").innerHTML = opts(Object.entries(SP));
   $("#dl-country").innerHTML = META.countries.map(c => `<option value="${esc(c)}"></option>`).join("");
   const upd = () => { setSites($("#s-hb"), $("#s-sp").value, false); }; $("#s-sp").onchange = upd; upd();
-  $("#s-look").onclick = async () => {
-    const id = $("#s-gid").value.trim(); if (!id) return;
-    $("#s-name").textContent = "Looking up";
-    try { const r = await api("/api/v1/bvbrc/" + encodeURIComponent(id)); $("#s-name").innerHTML = speciesText(r.found ? "BV-BRC name: " + r.genome_name : r.reason); $("#s-name").dataset.name = r.found ? r.genome_name : ""; }
-    catch (e) { $("#s-name").innerHTML = speciesText(e.message); }
+  const runLookup = async (idType, idVal) => {
+    const box = $("#s-name");
+    box.dataset.name = ""; box.dataset.gid = "";
+    if (!idVal) { box.textContent = ""; return; }
+    box.textContent = "Checking repository and BV-BRC…";
+    try {
+      const qs = new URLSearchParams({ id_type: idType, value: idVal });
+      const r = await api("/api/v1/bvbrc/resolve?" + qs.toString());
+      if (r.multiple && Array.isArray(r.matches)) {
+        box.innerHTML = `<div class="info">${esc(r.reason)}<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">${r.matches.map(m =>
+          `<button type="button" class="btn line" style="padding:3px 9px;font-size:.85rem" data-pick-gid="${esc(m.genome_id)}">${esc(m.genome_id)} — ${speciesText(m.genome_name)}${m.duplicate ? " (duplicate)" : ""}</button>`
+        ).join("")}</div></div>`;
+        $$("[data-pick-gid]", box).forEach(b => b.onclick = () => {
+          $("#s-idtype").value = "genome_id";
+          $("#s-gid").value = b.dataset.pickGid;
+          runLookup("genome_id", b.dataset.pickGid);
+        });
+        return;
+      }
+      if (!r.found || !r.eligible) {
+        box.innerHTML = `<div class="err" style="margin:6px 0 0">${speciesText(r.reason || "Genome is not eligible for submission.")}</div>`;
+        return;
+      }
+      const m = r.match, amr = m.amr || {};
+      box.dataset.name = m.genome_name || "";
+      box.dataset.gid = m.genome_id || "";
+      if (m.species_detected && $("#s-sp").value !== m.species_detected) { $("#s-sp").value = m.species_detected; upd(); }
+      if (m.country && !$("#s-country").value.trim()) $("#s-country").value = m.country;
+      if (m.year && !$("#s-year").value.trim()) $("#s-year").value = m.year;
+      const phInfo = `${esc(amr.preferred_phenotype)} (${esc(amr.evidence || "BV-BRC")})`;
+      box.innerHTML = `<div class="info" style="margin:6px 0 0"><b>BV-BRC ${esc(m.genome_id)}</b> — ${speciesText(m.genome_name)}<br>Ciprofloxacin phenotype in BV-BRC: <b>${phInfo}</b>. Ready to submit.</div>`;
+    } catch (e) {
+      box.innerHTML = `<div class="err" style="margin:6px 0 0">${speciesText(e.message)}</div>`;
+    }
   };
+  $("#s-look").onclick = () => runLookup($("#s-idtype").value, $("#s-gid").value.trim());
   const STATUS = { in_review: ["In review", ""], approved: ["Approved", "The isolate is in the repository."], rejected: ["Not added", "The isolate was not added to the repository."] };
   const track = async id => {
     const out = $("#t-out"); id = (id || "").trim().toLowerCase();
@@ -662,20 +692,23 @@ INIT.submit = () => {
   $("#sf").onsubmit = async e => {
     e.preventDefault();
     const btn = $("#s-go"), err = $("#s-err"); err.innerHTML = "";
-    if (!$("#s-file").files[0]) { err.innerHTML = `<div class="err">Choose a genome FASTA file.</div>`; return; }
+    const rawId = $("#s-gid").value.trim();
+    if (!rawId) { err.innerHTML = `<div class="err">Enter a BV-BRC Genome ID or NCBI accession.</div>`; return; }
     if (!(await askConsent())) { err.innerHTML = `<div class="info">Nothing was sent. You need to agree to the consent notice to submit.</div>`; return; }
-    btn.disabled = true; const old = btn.textContent; btn.textContent = "Analysing";
+    btn.disabled = true; const old = btn.textContent; btn.textContent = "Verifying & analysing";
     try {
-      const f = $("#s-file").files[0]; if (!f) throw new Error("Choose a genome FASTA file.");
       const fd = new FormData();
-      [["species", "#s-sp"], ["habitat", "#s-hb"], ["genome_id", "#s-gid"], ["country", "#s-country"], ["year", "#s-year"], ["lab_phenotype", "#s-ph"], ["submitter", "#s-submitter"], ["affiliation", "#s-aff"], ["publication", "#s-pub"], ["email", "#s-email"]].forEach(([k, s]) => fd.append(k, $(s).value.trim()));
-      fd.append("genome_name", $("#s-name").dataset.name || ""); fd.append("consent", META.consent_version || ""); fd.append("file", await maybeGzip(f));
+      fd.append("id_type", $("#s-idtype").value);
+      fd.append("identifier", rawId);
+      [["species", "#s-sp"], ["habitat", "#s-hb"], ["country", "#s-country"], ["year", "#s-year"], ["submitter", "#s-submitter"], ["affiliation", "#s-aff"], ["publication", "#s-pub"], ["email", "#s-email"]].forEach(([k, s]) => fd.append(k, $(s).value.trim()));
+      fd.append("genome_name", $("#s-name").dataset.name || "");
+      fd.append("consent", META.consent_version || "");
       const r = await api("/api/v1/submissions", { method: "POST", body: fd });
       $("#s-result").innerHTML = `<div class="band"><b>Submission received.</b><br>Your submission ID: <span class="mono" style="font-size:1.05rem"><b>${esc(r.job_id)}</b></span>
         <button type="button" class="btn line" data-act="copyid" data-id="${esc(r.job_id)}" style="padding:2px 10px;margin-left:6px">Copy</button> <span id="id-done" class="muted small"></span>
         <br><span class="muted">Keep this ID. Enter it under Track your submission to check the status.</span></div>` + renderResult(r.result, "");
       $("#t-id").value = r.job_id;
-      $("#sf").reset(); setDate(); $("#s-name").textContent = ""; $("#s-name").dataset.name = ""; upd();
+      $("#sf").reset(); setDate(); $("#s-name").textContent = ""; $("#s-name").dataset.name = ""; $("#s-name").dataset.gid = ""; upd();
     } catch (ex) { err.innerHTML = `<div class="err">${speciesText(ex.message)}</div>`; }
     finally { btn.disabled = false; btn.textContent = old; }
   };

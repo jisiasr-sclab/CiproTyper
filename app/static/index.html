@@ -174,21 +174,34 @@
 
 <!-- SUBMIT -->
 <section id="p-submit" class="page">
-  <div class="page-head"><h2>Submit an isolate</h2><p>Curators compare your laboratory phenotype with the Ciprotyper prediction before the isolate is added. Only the derived genotype is kept. The genome file is deleted after analysis.</p></div>
+  <div class="page-head"><h2>Submit an isolate</h2><p>Enter a BV-BRC Genome ID or an NCBI accession linked to BV-BRC. CiproTyper checks for duplicates, verifies species and ciprofloxacin phenotype in BV-BRC, fetches the assembly for typing, and queues the derived genotype for curation.</p></div>
   <div class="grid2">
     <form class="band" id="sf" autocomplete="off">
       <div class="row2">
         <div><label for="s-sp">Species</label><select class="species-select" id="s-sp" required></select></div>
         <div><label for="s-hb">Isolation source</label><select id="s-hb" required></select></div>
       </div>
-      <label for="s-gid">BV-BRC genome ID (optional)</label>
-      <div style="display:flex;gap:8px;margin-bottom:12px"><input type="text" id="s-gid" placeholder="562.7710" inputmode="decimal"><button class="btn line" type="button" id="s-look">Look up</button></div>
-      <div id="s-name" class="muted" style="margin:-6px 0 10px;font-size:.9rem"></div>
       <div class="row2">
-        <div><label for="s-country">Country (type to search)</label><input type="text" id="s-country" list="dl-country" placeholder="Start typing a country" autocomplete="off"><datalist id="dl-country"></datalist></div>
+        <div>
+          <label for="s-idtype">Identifier type</label>
+          <select id="s-idtype">
+            <option value="genome_id">BV-BRC Genome ID</option>
+            <option value="assembly_accession">NCBI Assembly Accession</option>
+            <option value="biosample_accession">NCBI BioSample Accession</option>
+            <option value="sra_accession">SRA Run Accession</option>
+            <option value="genbank_accessions">GenBank Accession</option>
+          </select>
+        </div>
+        <div>
+          <label for="s-gid">Genome / Accession ID</label>
+          <div style="display:flex;gap:8px"><input type="text" id="s-gid" required autocomplete="off" spellcheck="false"><button class="btn line" type="button" id="s-look">Look up</button></div>
+        </div>
+      </div>
+      <div id="s-name" class="muted" style="margin:-4px 0 12px;font-size:.9rem" aria-live="polite"></div>
+      <div class="row2">
+        <div><label for="s-country">Country (type to search)</label><input type="text" id="s-country" list="dl-country" autocomplete="off"><datalist id="dl-country"></datalist></div>
         <div><label for="s-year">Collection year</label><input type="text" id="s-year" inputmode="numeric" maxlength="4" placeholder="2024"></div>
       </div>
-      <div style="margin-bottom:12px"><label for="s-ph">Laboratory phenotype</label><select id="s-ph"><option value="">Not tested</option><option>Resistant</option><option>Susceptible</option></select></div>
       <div class="row2">
         <div><label for="s-submitter">Submitter (required)</label><input type="text" id="s-submitter" required maxlength="120" placeholder="Name of the submitter or group"></div>
         <div><label for="s-date">Date</label><input type="text" id="s-date" readonly tabindex="-1" title="Set automatically when you submit"></div>
@@ -196,8 +209,6 @@
       <div style="margin-bottom:12px"><label for="s-aff">Affiliation (optional)</label><input type="text" id="s-aff" maxlength="200" placeholder="Institute, city"></div>
       <div style="margin-bottom:12px"><label for="s-pub">Publication (optional)</label><input type="text" id="s-pub" maxlength="300" placeholder="DOI (10.1038/...) or web link"></div>
       <div style="margin-bottom:12px"><label for="s-email">Contact email (required)</label><input type="email" id="s-email" required placeholder="name@institute.org"></div>
-      <label for="s-file">Genome FASTA</label>
-      <input type="file" id="s-file" accept=".fa,.fasta,.fna,.fas,.txt,.gz" style="margin-bottom:12px">
       <button class="btn solid block" id="s-go" type="submit">Submit for curation</button>
       <p class="muted" style="font-size:.85rem;margin:8px 0 0">You will be asked to read and agree to a short consent notice when you press the button. <button type="button" class="linklike" id="s-consent-link">Read it now</button>.</p>
       <div id="s-err"></div>
@@ -440,7 +451,7 @@
 
 </main>
 
-<script src="/static/app.js?v=qrdr-panel-5"></script>
+<script src="/static/app.js?v=submit-bvbrc-2"></script>
 
 <dialog id="consent" class="consent" aria-labelledby="consent-title">
   <h2 id="consent-title">Before you submit</h2>
