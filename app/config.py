@@ -54,7 +54,7 @@ WILD = {("gyrA", 83): "S", ("gyrA", 87): "D", ("parC", 80): "S", ("parC", 84): "
 
 
 # what the table says about the 2,734 founding isolates
-FOUNDING_SUBMITTER = "Ghosh et al"
+FOUNDING_SUBMITTER = "Ikbal Sk and Protyusa Deb"
 FOUNDING_DATE = "2026-10-16"                  # shown as 16 October 2026
 FOUNDING_AFFILIATION = "JISIASR, Kolkata"
 FOUNDING_PUBLICATION = "https://doi.org/10.1038/s41598-026-75690-y"

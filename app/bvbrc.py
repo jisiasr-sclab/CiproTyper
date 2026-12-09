@@ -281,3 +281,74 @@ def genome_fasta(gid: str, max_bytes: int) -> str:
     if not out:
         raise RuntimeError("BV-BRC returned no sequence for this genome ID")
     return "\n".join(out) + "\n"
+
+
+# ----------------------------------------------------------------------------------------------
+# Submission lookup: resolve a BV-BRC genome ID or NCBI accession (Assembly, BioSample, SRA, GenBank)
+# to BV-BRC genome record(s), and read ciprofloxacin AMR phenotype evidence from BV-BRC.
+ID_TYPES = {
+    "genome_id": ("genome_id", re.compile(r"^\d{1,9}\.\d{1,6}$"), "BV-BRC Genome ID"),
+    "assembly_accession": ("assembly_accession", re.compile(r"^GC[AF]_\d{9}(?:\.\d+)?$", re.I), "NCBI Assembly Accession"),
+    "biosample_accession": ("biosample_accession", re.compile(r"^SAM[NED][A-Z]?\d+$", re.I), "NCBI BioSample Accession"),
+    "sra_accession": ("sra_accession", re.compile(r"^[SED]RR\d+$", re.I), "SRA Run Accession"),
+    "genbank_accessions": ("genbank_accessions", re.compile(r"^[A-Z]{1,6}_?\d+(?:\.\d+)?$", re.I), "GenBank Accession"),
+}
+
+
+def validate_identifier(id_type: str, value: str) -> tuple[str, str]:
+    """Return (bvbrc_field, cleaned_value) or raise ValueError when the type or format is invalid."""
+    spec = ID_TYPES.get(id_type)
+    if not spec:
+        raise ValueError("Unsupported identifier type.")
+    field, rx, label = spec
+    val = (value or "").strip()
+    if id_type != "genome_id":
+        val = val.upper()
+    if not val or not rx.fullmatch(val):
+        raise ValueError(f"The entered value does not match a valid {label} format.")
+    return field, val
+
+
+def resolve_identifier(id_type: str, value: str) -> list[dict]:
+    """Resolve a BV-BRC genome ID or NCBI accession to matching BV-BRC genome records (up to 10)."""
+    field, val = validate_identifier(id_type, value)
+    fields = ("genome_id,genome_name,species,isolation_source,collection_year,isolation_country,"
+              "host_name,assembly_accession,biosample_accession,sra_accession,genbank_accessions")
+    rows = _get("genome", f"eq({field},{val})&select({fields})&limit(10)")
+    return rows or []
+
+
+def ciprofloxacin_amr(gid: str) -> dict:
+    """Read ciprofloxacin AMR records (laboratory and computational) for one BV-BRC genome ID."""
+    rows = _get("genome_amr",
+                f"and(eq(genome_id,{gid}),eq(antibiotic,ciprofloxacin))"
+                f"&select(genome_id,resistant_phenotype,evidence,laboratory_typing_method,computational_method)&limit(50)")
+    lab_call = lab_method = comp_call = comp_method = None
+    lab_other = None
+    for r in (rows or []):
+        ev = (r.get("evidence") or "").lower()
+        ph = (r.get("resistant_phenotype") or "").strip().capitalize()
+        if not ph:
+            continue
+        if "aboratory" in ev:
+            if ph in ("Resistant", "Susceptible") and not lab_call:
+                lab_call = ph
+                lab_method = r.get("laboratory_typing_method") or None
+            elif ph not in ("Resistant", "Susceptible") and not lab_other:
+                lab_other = ph
+        elif "omputational" in ev:
+            if ph in ("Resistant", "Susceptible") and not comp_call:
+                comp_call = ph
+                comp_method = r.get("computational_method") or None
+    preferred = lab_call or comp_call
+    evidence = "Laboratory Method" if lab_call else ("Computational Method" if comp_call else None)
+    return {
+        "has_cipro": bool(preferred),
+        "lab_phenotype": lab_call,
+        "lab_method": lab_method,
+        "lab_other": lab_other,
+        "comp_phenotype": comp_call,
+        "comp_method": comp_method,
+        "preferred_phenotype": preferred,
+        "evidence": evidence,
+    }

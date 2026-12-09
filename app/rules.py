@@ -52,7 +52,7 @@ def _migrate(path) -> None:
         db.execute("CREATE TABLE IF NOT EXISTS audit_log (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT, who TEXT, ip TEXT, "
                    "action TEXT, job_id TEXT, detail TEXT)")
         db.execute("UPDATE isolates SET submitter=?, submitted_date=?, affiliation=?, publication=? "
-                   "WHERE source='founding' AND submitter IS NULL",
+                   "WHERE source='founding' AND (submitter IS NULL OR submitter='Ghosh et al')",
                    (config.FOUNDING_SUBMITTER, config.FOUNDING_DATE, config.FOUNDING_AFFILIATION, config.FOUNDING_PUBLICATION))
         db.commit()
     finally:
@@ -711,3 +711,30 @@ def cutoff_stats() -> dict:
             "single_vote": onet, "best_single_vote": best(onet) if one else None,
             "grammar_all": gram, "best_grammar_all": best(gram), "h_decided_max": max((g[0] for g in one), default=None),
             "single_vote_resistant": sum(g[2] for g in one)}
+
+
+def find_duplicate_genome(genome_id: str) -> dict | None:
+    """Check whether a BV-BRC genome_id is already in the repository (isolates) or pending/approved in submissions."""
+    gid = (genome_id or "").strip()
+    if not gid:
+        return None
+    db = conn()
+    try:
+        iso = db.execute(
+            "SELECT genome_id, species, habitat, septatype, source FROM isolates WHERE genome_id=? LIMIT 1",
+            (gid,),
+        ).fetchone()
+        if iso:
+            return {"where": "repository", "genome_id": iso["genome_id"], "species": iso["species"],
+                    "habitat": iso["habitat"], "septatype": iso["septatype"], "source": iso["source"]}
+        sub = db.execute(
+            "SELECT job_id, status, genome_id, species, habitat FROM submissions "
+            "WHERE genome_id=? AND status IN ('pending', 'needs_review', 'approved') LIMIT 1",
+            (gid,),
+        ).fetchone()
+        if sub:
+            return {"where": "queue", "job_id": sub["job_id"], "status": sub["status"],
+                    "genome_id": sub["genome_id"], "species": sub["species"], "habitat": sub["habitat"]}
+        return None
+    finally:
+        db.close()

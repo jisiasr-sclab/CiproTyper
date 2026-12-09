@@ -577,7 +577,7 @@ SITE_NAMES = {k: label for k, label, _ in SOURCES} | {"ALL": "Source not stated"
 CSV_COLUMNS = [("genome_id", "Genome ID"), ("genome_name", "Genome name"), ("species_name", "Species"), ("source_name", "Isolation source"),
                ("country", "Country"), ("septatype", "Septatype"), ("septatyper_call", "Ciprotyper predicted phenotype"),
                ("lab_phenotype", "BV-BRC Phenotype Info: Lab"), ("bvbrc_call", "BV-BRC Phenotype Info: Computationally predicted"),
-               ("submitter", "Submitter"), ("date_display", "Date"), ("affiliation", "Affiliation"), ("publication", "Publication"),
+               ("submitter", "Submitted to CiproTyper"), ("date_display", "Date"), ("affiliation", "Affiliation"), ("publication", "Publication"),
                ("st", "ST"), ("year_raw", "Year"), ("community", "Community submission")]
 
 
@@ -614,6 +614,88 @@ def download(kind: str, species: str = "", habitat: str = "", st: str = "", coun
 
 
 # ----------------------------------------------------------- BV-BRC lookup
+@app.get("/api/v1/bvbrc/resolve")
+def bvbrc_resolve(id_type: str = "genome_id", value: str = ""):
+    """Resolve a BV-BRC Genome ID or NCBI accession (Assembly, BioSample, SRA, GenBank), check repository duplicates,
+    verify species membership among the four Enterobacterales, and read BV-BRC ciprofloxacin phenotype info."""
+    try:
+        _, cleaned = bvbrc.validate_identifier(id_type, value)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    # Fast local duplicate check first when user entered a BV-BRC genome ID directly
+    if id_type == "genome_id":
+        dup = rules.find_duplicate_genome(cleaned)
+        if dup:
+            msg = (f"Duplicate: BV-BRC genome {cleaned} is already present in the CiproTyper repository."
+                   if dup["where"] == "repository"
+                   else f"Duplicate: BV-BRC genome {cleaned} is already in the curation queue (ID {dup['job_id']}).")
+            return {"found": True, "duplicate": dup, "eligible": False, "reason": msg,
+                    "matches": [{"genome_id": cleaned, "duplicate": dup}]}
+    try:
+        rows = bvbrc.resolve_identifier(id_type, cleaned)
+    except Exception as e:
+        return {"found": False, "eligible": False, "reason": f"BV-BRC could not be reached ({type(e).__name__})."}
+    if not rows:
+        return {"found": False, "eligible": False,
+                "reason": "No matching genome was found in BV-BRC for this identifier."}
+    matches = []
+    for meta in rows:
+        gid = str(meta.get("genome_id") or "").strip()
+        if not gid:
+            continue
+        detected = bvbrc.detect_species(meta)
+        dup = rules.find_duplicate_genome(gid)
+        amr = None
+        if detected and not dup and len(rows) == 1:
+            try:
+                amr = bvbrc.ciprofloxacin_amr(gid)
+            except Exception as e:
+                amr = {"has_cipro": False, "error": f"Could not read BV-BRC AMR records ({type(e).__name__})."}
+        raw_country = (meta.get("isolation_country") or "").strip()
+        canon_country = countries.canonical(raw_country) if raw_country else None
+        raw_year = str(meta.get("collection_year") or "").strip()
+        year4 = raw_year if re.fullmatch(r"\d{4}", raw_year) else ""
+        matches.append({
+            "genome_id": gid,
+            "genome_name": meta.get("genome_name") or gid,
+            "species_raw": meta.get("species") or "",
+            "species_detected": detected,
+            "species_label": SPECIES.get(detected) if detected else None,
+            "in_four_species": bool(detected),
+            "country": canon_country or "",
+            "year": year4,
+            "isolation_source": meta.get("isolation_source") or "",
+            "assembly_accession": meta.get("assembly_accession") or "",
+            "biosample_accession": meta.get("biosample_accession") or "",
+            "sra_accession": meta.get("sra_accession") or "",
+            "duplicate": dup,
+            "amr": amr,
+        })
+    if not matches:
+        return {"found": False, "eligible": False, "reason": "No valid BV-BRC genome ID was returned."}
+    if len(matches) > 1:
+        return {"found": True, "multiple": True, "eligible": False, "matches": matches,
+                "reason": f"{len(matches)} BV-BRC genomes match this accession. Select one below to check it."}
+    m = matches[0]
+    if m["duplicate"]:
+        dup = m["duplicate"]
+        msg = (f"Duplicate: BV-BRC genome {m['genome_id']} is already present in the CiproTyper repository."
+               if dup["where"] == "repository"
+               else f"Duplicate: BV-BRC genome {m['genome_id']} is already in the curation queue (ID {dup['job_id']}).")
+        return {"found": True, "duplicate": dup, "eligible": False, "reason": msg, "match": m, "matches": matches}
+    if not m["in_four_species"]:
+        return {"found": True, "eligible": False, "match": m, "matches": matches,
+                "reason": f"BV-BRC lists this genome as '{m['genome_name']}', which is not one of the four Enterobacterales species covered by CiproTyper."}
+    amr = m["amr"] or {}
+    if amr.get("error"):
+        return {"found": True, "eligible": False, "match": m, "matches": matches, "reason": amr["error"]}
+    if not amr.get("has_cipro"):
+        extra = f" (only '{amr['lab_other']}' was found)" if amr.get("lab_other") else ""
+        return {"found": True, "eligible": False, "match": m, "matches": matches,
+                "reason": f"No ciprofloxacin Resistant/Susceptible information (laboratory or computational) was found in BV-BRC for genome {m['genome_id']}{extra}."}
+    return {"found": True, "eligible": True, "match": m, "matches": matches}
+
+
 @app.get("/api/v1/bvbrc/{genome_id}")
 def bvbrc_lookup(genome_id: str):
     """Ask BV-BRC for the official genome name. Fails soft: submissions still work without it."""
@@ -633,23 +715,26 @@ def bvbrc_lookup(genome_id: str):
 
 # --------------------------------------------------------------- submissions
 @app.post("/api/v1/submissions", dependencies=[Depends(limit_submit)])
-def submit(species: str = Form(...), habitat: str = Form(...), genome_id: str = Form(""), genome_name: str = Form(""),
+def submit(species: str = Form(...), habitat: str = Form(...), id_type: str = Form("genome_id"),
+           identifier: str = Form(""), genome_id: str = Form(""), genome_name: str = Form(""),
            country: str = Form(""), year: str = Form(""), source_text: str = Form(""),
            lab_phenotype: str = Form(""), email: str = Form(""), submitter: str = Form(""), affiliation: str = Form(""),
-           publication: str = Form(""), consent: str = Form(""), file: UploadFile | None = File(None),
-           sequence: str = Form(""), qnrB2: str = Form("auto"), qnrS1: str = Form("auto")):
+           publication: str = Form(""), consent: str = Form(""), qnrB2: str = Form("auto"), qnrS1: str = Form("auto")):
     _check(species, habitat)
     if habitat == "ALL":
         raise HTTPException(400, "Choose the isolation source.")
+    raw_id = (identifier or genome_id or "").strip()
+    if not raw_id:
+        raise HTTPException(400, "Enter a BV-BRC Genome ID or NCBI accession.")
+    try:
+        _, cleaned_id = bvbrc.validate_identifier(id_type, raw_id)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
     country_name = None
     if country.strip():
         country_name = countries.canonical(country)
         if not country_name:
             raise HTTPException(400, "Pick the country from the list.")
-    if genome_id and not GENOME_ID.match(genome_id.strip()):
-        raise HTTPException(400, "A BV-BRC genome ID looks like 562.7710. Leave it empty if the genome is not at BV-BRC.")
-    if lab_phenotype and lab_phenotype not in ("Resistant", "Susceptible"):
-        raise HTTPException(400, "Phenotype must be Resistant or Susceptible.")
     if year and not re.fullmatch(r"\d{4}", year.strip()):
         raise HTTPException(400, "Year must be four digits.")
     if not consent.strip():
@@ -668,23 +753,66 @@ def submit(species: str = Form(...), habitat: str = Form(...), genome_id: str = 
             pub = "https://doi.org/" + re.sub(r"(?i)^doi:\s*", "", pub)
         elif not re.fullmatch(r"https?://[^\s<>\"']{4,290}", pub):
             raise HTTPException(400, "Publication should be a DOI (10.1038/...) or a web link starting with http.")
-    if file is not None and file.filename:
-        text = _read_upload(file)
-    elif sequence.strip():
-        text = _pasted(sequence)
-    else:
-        raise HTTPException(400, "Provide a genome FASTA (file or pasted).")
+    # Algorithm 1 & 2: duplicate check (fast path for BV-BRC ID), BV-BRC resolution, 4-species check, ciprofloxacin AMR check
+    if id_type == "genome_id":
+        dup = rules.find_duplicate_genome(cleaned_id)
+        if dup:
+            msg = (f"Duplicate genome: BV-BRC genome {cleaned_id} is already present in the CiproTyper repository."
+                   if dup["where"] == "repository"
+                   else f"Duplicate submission: BV-BRC genome {cleaned_id} is already in the curation queue (ID {dup['job_id']}).")
+            raise HTTPException(409, msg)
+    try:
+        rows = bvbrc.resolve_identifier(id_type, cleaned_id)
+    except Exception as e:
+        raise HTTPException(502, f"Could not reach BV-BRC ({type(e).__name__}). Try again in a minute.")
+    if not rows:
+        raise HTTPException(404, "No matching genome was found in BV-BRC for this identifier. Genomes must be registered in BV-BRC to submit.")
+    if len(rows) > 1:
+        gids = ", ".join(str(r.get("genome_id")) for r in rows[:5] if r.get("genome_id"))
+        raise HTTPException(400, f"Multiple BV-BRC genomes match this accession ({gids}). Select a single BV-BRC Genome ID using Look up.")
+    meta = rows[0]
+    gid = str(meta.get("genome_id") or "").strip()
+    if not bvbrc.valid_id(gid):
+        raise HTTPException(502, "BV-BRC returned an invalid genome ID for this accession.")
+    dup = rules.find_duplicate_genome(gid)
+    if dup:
+        msg = (f"Duplicate genome: BV-BRC genome {gid} is already present in the CiproTyper repository."
+               if dup["where"] == "repository"
+               else f"Duplicate submission: BV-BRC genome {gid} is already in the curation queue (ID {dup['job_id']}).")
+        raise HTTPException(409, msg)
+    detected = bvbrc.detect_species(meta)
+    name = (meta.get("genome_name") or genome_name or gid).strip()[:200]
+    if not detected:
+        raise HTTPException(400, f"BV-BRC lists this genome as '{name}', which is not one of the four Enterobacterales species covered by CiproTyper.")
+    if detected != species:
+        raise HTTPException(400, f"Species mismatch: BV-BRC lists genome {gid} as {SPECIES[detected]}, but {SPECIES[species]} was selected.")
+    try:
+        amr = bvbrc.ciprofloxacin_amr(gid)
+    except Exception as e:
+        raise HTTPException(502, f"Could not read ciprofloxacin phenotype data from BV-BRC ({type(e).__name__}).")
+    if not amr.get("has_cipro"):
+        raise HTTPException(400, f"No ciprofloxacin susceptibility/resistance information (laboratory or computational) was found in BV-BRC for genome {gid}.")
+    resolved_phenotype = amr["preferred_phenotype"]
+    try:
+        text = bvbrc.genome_fasta(gid, MAX_UPLOAD_MB * 1024 * 1024)
+    except bvbrc.TooLarge as e:
+        raise HTTPException(413, str(e))
+    except Exception as e:
+        raise HTTPException(502, f"Could not download the assembly from BV-BRC ({type(e).__name__}: {str(e)[:120]}).")
     analysis = _analyse_text(text, species, {"qnrB2": qnrB2, "qnrS1": qnrS1})
     result = _result(species, habitat, analysis, analysis["septatype"])
     if result.get("status") == "species_mismatch":         # nothing is called for a genome of the wrong species, so nothing is queued
         raise HTTPException(400, (result.get("species_check") or {}).get("message") or "Please verify the species selected and resubmit.")
+    if not country_name and meta.get("isolation_country"):
+        country_name = countries.canonical(str(meta.get("isolation_country")))
+    yr = year.strip() or (str(meta.get("collection_year")) if re.fullmatch(r"\d{4}", str(meta.get("collection_year") or "")) else None)
     # keep only derived genotype data. The genome itself is never stored.
-    d = dict(species=species, habitat=habitat, genome_id=genome_id.strip() or None, genome_name=genome_name.strip()[:200] or None,
-             country=country_name, year=year.strip() or None, source_text=None,
-             lab_phenotype=lab_phenotype or None, email=email.strip(), submitter=submitter.strip()[:120],
+    d = dict(species=species, habitat=habitat, genome_id=gid, genome_name=name or None,
+             country=country_name, year=yr, source_text=amr.get("evidence"),
+             lab_phenotype=resolved_phenotype, email=email.strip(), submitter=submitter.strip()[:120],
              affiliation=affiliation.strip()[:200] or None, publication=pub or None, consent_version=CONSENT_VERSION)
     sub = rules.create_submission(d, result)
-    return sub | {"result": result}
+    return sub | {"result": result, "bvbrc_amr": amr, "genome_id": gid}
 
 
 @app.get("/api/v1/submissions/{job_id}", dependencies=[Depends(limit_track)])
