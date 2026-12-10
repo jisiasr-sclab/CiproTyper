@@ -504,9 +504,15 @@ def list_queue(status: str = "") -> list[dict]:
         for r in rows:
             d = dict(r)
             try:
-                d["st"] = ((json.loads(d.pop("result_json") or "{}").get("analysis") or {}).get("mlst") or {}).get("st")
+                rj = json.loads(d.pop("result_json") or "{}")
+                d["st"] = ((rj.get("analysis") or {}).get("mlst") or {}).get("st")
+                bamr = rj.get("bvbrc_amr") or {}
+                d["bvbrc_call"] = bamr.get("comp_phenotype") or None
+                d["bvbrc_method"] = bamr.get("comp_method") or None
             except (TypeError, ValueError):
                 d["st"] = None
+                d["bvbrc_call"] = None
+                d["bvbrc_method"] = None
             # "new" is judged NOW, not when the isolate was submitted: another isolate may have been approved since
             n = db.execute("SELECT n_isolates FROM septatypes WHERE species=? AND habitat='ALL' AND septatype=?",
                            (d["species"], d["septatype"])).fetchone()
@@ -548,6 +554,8 @@ def _revoke(db, s) -> None:
     """Undo an approval: take the isolate out of the database and its vote out of the rules."""
     gid = s["genome_id"] or f"SUB-{s['job_id']}"
     db.execute("DELETE FROM isolates WHERE genome_id=? AND source='community'", (gid,))
+    if s["lab_phenotype"] not in ("Resistant", "Susceptible"):
+        return
     for hab in {s["habitat"], "ALL"}:
         r = db.execute("SELECT * FROM septatypes WHERE species=? AND habitat=? AND septatype=?",
                        (s["species"], hab, s["septatype"])).fetchone()
@@ -577,15 +585,23 @@ def apply_approval(db, s) -> str:
         iso3 = r[0] if r else None
     ys = int(s["year"]) if s["year"] and str(s["year"]).isdigit() else None
     try:
-        mst = ((json.loads(s["result_json"]).get("analysis") or {}).get("mlst") or {}).get("st")
+        rj = json.loads(s["result_json"] or "{}")
+        mst = ((rj.get("analysis") or {}).get("mlst") or {}).get("st")
+        bamr = rj.get("bvbrc_amr") or {}
+        bcall = bamr.get("comp_phenotype") or None
+        bmeth = bamr.get("comp_method") or None
     except (TypeError, ValueError):
         mst = None
+        bcall = None
+        bmeth = None
     db.execute(f"INSERT INTO isolates ({','.join(ISO_COLS)}) VALUES ({','.join('?'*len(ISO_COLS))})",
                (gid, s["genome_name"], s["genome_name"] or gid, s["species"], s["habitat"], s["lab_phenotype"],
                 s["year"], ys, ys, country, iso3, mst, aas[0], aas[1], aas[2], aas[3], aas[4], int(aas[5]),
-                int(aas[6]), s["septatype"], "-".join(aas[:4]), s["call"], None, None, "community", _now(),
+                int(aas[6]), s["septatype"], "-".join(aas[:4]), s["call"], bcall, bmeth, "community", _now(),
                 s["submitter"], str(s["created"] or _now())[:10], s["affiliation"], s["publication"]))
-    # the approved isolate joins the rules table, so a new septatype becomes a known one
+    # Only laboratory-verified phenotypes vote in the septatypes majority rules table
+    if s["lab_phenotype"] not in ("Resistant", "Susceptible"):
+        return gid
     for hab in {s["habitat"], "ALL"}:
         r = db.execute("SELECT * FROM septatypes WHERE species=? AND habitat=? AND septatype=?",
                        (s["species"], hab, s["septatype"])).fetchone()
@@ -642,8 +658,13 @@ def decide(job_id: str, action: str, note: str = "", by: str = "") -> dict:
             raise ValueError("action must be approve, reject or delete")
         if status == "approved":
             raise ValueError("Already approved")
-        if s["lab_phenotype"] not in ("Resistant", "Susceptible") or not s["septatype"]:
-            raise ValueError("Cannot approve without a laboratory phenotype and a complete ciprotype.")
+        try:
+            bcomp = ((json.loads(s["result_json"] or "{}").get("bvbrc_amr") or {}).get("comp_phenotype"))
+        except (TypeError, ValueError):
+            bcomp = None
+        has_pheno = (s["lab_phenotype"] in ("Resistant", "Susceptible")) or (bcomp in ("Resistant", "Susceptible"))
+        if not has_pheno or not s["septatype"]:
+            raise ValueError("Cannot approve without a BV-BRC ciprofloxacin phenotype (laboratory or computational) and a complete ciprotype.")
         gid = apply_approval(db, s)
         db.execute("UPDATE submissions SET status='approved', curator_note=?, decided=?, decided_by=? WHERE job_id=?",
                    (note, _now(), by or None, job_id))

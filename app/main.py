@@ -792,7 +792,6 @@ def submit(species: str = Form(...), habitat: str = Form(...), id_type: str = Fo
         raise HTTPException(502, f"Could not read ciprofloxacin phenotype data from BV-BRC ({type(e).__name__}).")
     if not amr.get("has_cipro"):
         raise HTTPException(400, f"No ciprofloxacin susceptibility/resistance information (laboratory or computational) was found in BV-BRC for genome {gid}.")
-    resolved_phenotype = amr["preferred_phenotype"]
     try:
         text = bvbrc.genome_fasta(gid, MAX_UPLOAD_MB * 1024 * 1024)
     except bvbrc.TooLarge as e:
@@ -803,13 +802,15 @@ def submit(species: str = Form(...), habitat: str = Form(...), id_type: str = Fo
     result = _result(species, habitat, analysis, analysis["septatype"])
     if result.get("status") == "species_mismatch":         # nothing is called for a genome of the wrong species, so nothing is queued
         raise HTTPException(400, (result.get("species_check") or {}).get("message") or "Please verify the species selected and resubmit.")
+    result["bvbrc_amr"] = amr
     if not country_name and meta.get("isolation_country"):
         country_name = countries.canonical(str(meta.get("isolation_country")))
     yr = year.strip() or (str(meta.get("collection_year")) if re.fullmatch(r"\d{4}", str(meta.get("collection_year") or "")) else None)
     # keep only derived genotype data. The genome itself is never stored.
+    # Store laboratory phenotype strictly in lab_phenotype (None if only computational exists); computational call is kept in result["bvbrc_amr"].
     d = dict(species=species, habitat=habitat, genome_id=gid, genome_name=name or None,
              country=country_name, year=yr, source_text=amr.get("evidence"),
-             lab_phenotype=resolved_phenotype, email=email.strip(), submitter=submitter.strip()[:120],
+             lab_phenotype=amr.get("lab_phenotype") or None, email=email.strip(), submitter=submitter.strip()[:120],
              affiliation=affiliation.strip()[:200] or None, publication=pub or None, consent_version=CONSENT_VERSION)
     sub = rules.create_submission(d, result)
     return sub | {"result": result, "bvbrc_amr": amr, "genome_id": gid}
