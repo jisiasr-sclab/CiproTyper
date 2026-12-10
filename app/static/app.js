@@ -512,7 +512,7 @@ async function loadBrowse() {
         <td class="nw">${esc(r.st || "-")}</td>
         <td class="mono nw">${mutSep(r.septatype)}</td>
         <td class="nw">${r.septatyper_call ? badge(r.septatyper_call, 1) : "-"} ${r.star ? `<span class="star" title="Ciprotyper matches the laboratory phenotype. The BV-BRC computational prediction does not.">&#9733;</span>` : ""}</td>
-        <td>${badge(r.lab_phenotype, 1)}</td>
+        <td>${r.lab_phenotype ? badge(r.lab_phenotype, 1) : `<span class="muted">-</span>`}</td>
         <td>${r.bvbrc_call ? badge(r.bvbrc_call, 1) : `<span class="muted" title="Not loaded yet">-</span>`}</td>
         <td class="nw">${esc(r.submitter || "-")}</td>
         <td class="nw">${esc(r.date_display || "-")}</td>
@@ -610,10 +610,26 @@ INIT.analyze = async () => {
 };
 
 /* ------------------------------------------------------------------ submit */
+/* format stored UTC timestamps ("YYYY-MM-DD HH:MM:SS") in India Standard Time (IST, UTC+05:30) */
+function fmtIST(ts) {
+  if (!ts) return "";
+  const m = String(ts).trim().match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?/);
+  if (!m) return String(ts);
+  const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0)));
+  try {
+    return new Intl.DateTimeFormat("en-IN", {
+      timeZone: "Asia/Kolkata", day: "2-digit", month: "short", year: "numeric",
+      hour: "2-digit", minute: "2-digit", hour12: true
+    }).format(d) + " IST";
+  } catch (e) {
+    const ist = new Date(d.getTime() + 330 * 60000);
+    return ist.toISOString().replace("T", " ").slice(0, 16) + " IST";
+  }
+}
 /* consent notice: resolves true only when the person ticks the box and presses "Agree and submit" */
 function askConsent(readOnly = false) {
   const dlg = $("#consent");
-  $("#consent-ver").textContent = META.consent_version || "";
+  const cv = $("#consent-ver"); if (cv) cv.textContent = META.consent_version || "";
   if (typeof dlg.showModal !== "function") {                              // very old browsers: the same text in a plain confirm box
     return Promise.resolve(readOnly ? (alert($(".consent-body", dlg).innerText), false) : window.confirm($(".consent-body", dlg).innerText + "\n\nDo you agree and want to submit?"));
   }
@@ -633,7 +649,7 @@ function askConsent(readOnly = false) {
   });
 }
 INIT.submit = () => {
-  $("#s-consent-link").onclick = () => askConsent(true);
+  const cl = $("#s-consent-link"); if (cl) cl.onclick = () => askConsent(true);
   const setDate = () => { $("#s-date").value = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }); };
   setDate();
   $("#s-sp").innerHTML = opts(Object.entries(SP));
@@ -658,8 +674,10 @@ INIT.submit = () => {
         });
         return;
       }
+      const bvLink = gid => `<a href="https://www.bv-brc.org/view/Genome/${encodeURIComponent(gid)}" target="_blank" rel="noopener">View on BV-BRC (${esc(gid)}) &#8599;</a>`;
       if (!r.found || !r.eligible) {
-        box.innerHTML = `<div class="err" style="margin:6px 0 0">${speciesText(r.reason || "Genome is not eligible for submission.")}</div>`;
+        const gidHit = (r.match && r.match.genome_id) || (r.matches && r.matches[0] && r.matches[0].genome_id);
+        box.innerHTML = `<div class="err" style="margin:6px 0 0">${speciesText(r.reason || "Genome is not eligible for submission.")}${gidHit ? `<br>${bvLink(gidHit)}` : ""}</div>`;
         return;
       }
       const m = r.match, amr = m.amr || {};
@@ -668,8 +686,10 @@ INIT.submit = () => {
       if (m.species_detected && $("#s-sp").value !== m.species_detected) { $("#s-sp").value = m.species_detected; upd(); }
       if (m.country && !$("#s-country").value.trim()) $("#s-country").value = m.country;
       if (m.year && !$("#s-year").value.trim()) $("#s-year").value = m.year;
-      const phInfo = `${esc(amr.preferred_phenotype)} (${esc(amr.evidence || "BV-BRC")})`;
-      box.innerHTML = `<div class="info" style="margin:6px 0 0"><b>BV-BRC ${esc(m.genome_id)}</b> — ${speciesText(m.genome_name)}<br>Ciprofloxacin phenotype in BV-BRC: <b>${phInfo}</b>. Ready to submit.</div>`;
+      const phLines = [];
+      if (amr.lab_phenotype) phLines.push(`Laboratory phenotype: <b>${esc(amr.lab_phenotype)}</b>${amr.lab_method ? ` (${esc(amr.lab_method)})` : ""}`);
+      if (amr.comp_phenotype) phLines.push(`Computational prediction: <b>${esc(amr.comp_phenotype)}</b>${amr.comp_method ? ` (${esc(amr.comp_method)})` : ""}`);
+      box.innerHTML = `<div class="info" style="margin:6px 0 0"><b><a href="https://www.bv-brc.org/view/Genome/${encodeURIComponent(m.genome_id)}" target="_blank" rel="noopener">BV-BRC ${esc(m.genome_id)} &#8599;</a></b> — ${speciesText(m.genome_name)}<br>${phLines.join(" &middot; ")}. Ready to submit.</div>`;
     } catch (e) {
       box.innerHTML = `<div class="err" style="margin:6px 0 0">${speciesText(e.message)}</div>`;
     }
@@ -682,7 +702,7 @@ INIT.submit = () => {
     out.innerHTML = `<p class="muted">Checking</p>`;
     try {
       const t = await api("/api/v1/submissions/" + encodeURIComponent(id)), [label, text] = STATUS[t.status] || [t.status, ""];
-      out.innerHTML = `<div class="info"><b>Status: ${esc(label)}</b>${text ? `<br>${esc(text)}` : ""}<br><span class="muted small">ID ${esc(t.job_id)} &middot; submitted ${esc(t.created)}${t.decided ? ` &middot; decided ${esc(t.decided)}` : ""}</span>
+      out.innerHTML = `<div class="info"><b>Status: ${esc(label)}</b>${text ? `<br>${esc(text)}` : ""}<br><span class="muted small">ID ${esc(t.job_id)} &middot; submitted ${esc(fmtIST(t.created))}${t.decided ? ` &middot; decided ${esc(fmtIST(t.decided))}` : ""}</span>
         <br>${speciesText(SHORT[t.species] || t.species)}, ${esc(SITE[t.habitat] || t.habitat)}${t.septatype ? `, ciprotype <span class="mono">${esc(t.septatype)}</span>` : ""}${t.call ? `, Ciprotyper call ${badge(t.call, 1)}` : ""}${t.lab_phenotype ? `, laboratory result ${esc(t.lab_phenotype)}` : ""}</div>`;
     } catch (e) { out.innerHTML = `<div class="err">${speciesText(e.message)}</div>`; }
   };
@@ -704,9 +724,11 @@ INIT.submit = () => {
       fd.append("genome_name", $("#s-name").dataset.name || "");
       fd.append("consent", META.consent_version || "");
       const r = await api("/api/v1/submissions", { method: "POST", body: fd });
-      $("#s-result").innerHTML = `<div class="band"><b>Submission received.</b><br>Your submission ID: <span class="mono" style="font-size:1.05rem"><b>${esc(r.job_id)}</b></span>
-        <button type="button" class="btn line" data-act="copyid" data-id="${esc(r.job_id)}" style="padding:2px 10px;margin-left:6px">Copy</button> <span id="id-done" class="muted small"></span>
-        <br><span class="muted">Keep this ID. Enter it under Track your submission to check the status.</span></div>` + renderResult(r.result, "");
+      $("#s-result").innerHTML = `<div class="band"><h3 style="margin:0 0 6px">Thank you for your submission!</h3>
+        <p style="margin:0 0 8px">Thank you for contributing to CiproTyper. Your isolate has been received and queued for curator review.</p>
+        <div>Your submission ID: <span class="mono" style="font-size:1.05rem"><b>${esc(r.job_id)}</b></span>
+        <button type="button" class="btn line" data-act="copyid" data-id="${esc(r.job_id)}" style="padding:2px 10px;margin-left:6px">Copy</button> <span id="id-done" class="muted small"></span></div>
+        <p class="muted small" style="margin:6px 0 0">Keep this ID and enter it under <b>Track your submission</b> to check the review status.</p></div>` + renderResult(r.result, "");
       $("#t-id").value = r.job_id;
       $("#sf").reset(); setDate(); $("#s-name").textContent = ""; $("#s-name").dataset.name = ""; $("#s-name").dataset.gid = ""; upd();
     } catch (ex) { err.innerHTML = `<div class="err">${speciesText(ex.message)}</div>`; }
@@ -968,15 +990,15 @@ INIT.curate = () => {
         if (r.status === "rejected") return `${note}${btn("approve", "Approve instead", "solid")} ${btn("delete", "Delete", "line")}`;
         return `${note}${btn("approve", "Approve", "solid")} ${btn("reject", "Reject", "line")} ${btn("delete", "Delete", "line")}`;
       };
-      $("#c-table").innerHTML = `<tr><th>Submission</th><th>Isolate</th><th>Ciprotype</th><th>ST</th><th>Prediction</th><th>Lab</th><th>Status</th><th>Decision</th></tr>` +
-        (d.rows.length ? d.rows.map(r => `<tr><td class="nw">${esc(r.job_id)}<span class="alias">submitted ${esc(r.created)}</span></td>
-          <td>${esc(r.genome_id || "no ID")}<span class="alias">${speciesText(SHORT[r.species])}, ${esc(SITE[r.habitat])}, ${esc(r.country || "-")} ${esc(r.year || "")}</span>
-            <span class="alias">${esc(r.submitter || "-")}${r.affiliation ? ", " + esc(r.affiliation) : ""}${r.email ? " (" + esc(r.email) + ")" : ""}</span>${r.consent_version ? `<span class="alias">consent ${esc(r.consent_version)}, ${esc(r.consent_at || "")}</span>` : `<span class="alias">no consent recorded</span>`}${r.publication ? `<span class="alias"><a href="${esc(r.publication)}" target="_blank" rel="noopener">${esc(r.publication.replace(/^https?:\/\//, ""))}</a></span>` : ""}</td>
+      $("#c-table").innerHTML = `<tr><th>Submission</th><th>Isolate</th><th>Ciprotype</th><th>ST</th><th>Prediction</th><th>BV-BRC Phenotype (Lab / Comp)</th><th>Status</th><th>Decision</th></tr>` +
+        (d.rows.length ? d.rows.map(r => `<tr><td class="nw">${esc(r.job_id)}<span class="alias">submitted ${esc(fmtIST(r.created))}</span></td>
+          <td>${r.genome_id && /^\d{1,9}\.\d{1,6}$/.test(r.genome_id) ? `<a href="https://www.bv-brc.org/view/Genome/${encodeURIComponent(r.genome_id)}" target="_blank" rel="noopener">${esc(r.genome_id)} &#8599;</a>` : esc(r.genome_id || "no ID")}<span class="alias">${speciesText(SHORT[r.species])}, ${esc(SITE[r.habitat])}, ${esc(r.country || "-")} ${esc(r.year || "")}</span>
+            <span class="alias">${esc(r.submitter || "-")}${r.affiliation ? ", " + esc(r.affiliation) : ""}${r.email ? " (" + esc(r.email) + ")" : ""}</span>${r.consent_version ? `<span class="alias">consent ${esc(r.consent_version)}, ${esc(fmtIST(r.consent_at || ""))}</span>` : `<span class="alias">no consent recorded</span>`}${r.publication ? `<span class="alias"><a href="${esc(r.publication)}" target="_blank" rel="noopener">${esc(r.publication.replace(/^https?:\/\//, ""))}</a></span>` : ""}</td>
           <td class="mono nw">${mutSep(r.septatype)}${r.status === "approved" ? "" : r.ref_n ? `<span class="alias">in reference (n=${r.ref_n})</span>` : `<span class="alias">new ciprotype</span>`}</td>
           <td class="nw">${esc(r.st || "-")}</td>
           <td>${r.call ? badge(r.call, 1) : "-"}<span class="alias">${esc(r.tier || "")}</span></td>
-          <td>${r.lab_phenotype ? badge(r.lab_phenotype, 1) : "-"}${r.matches === 0 ? `<span class="alias">disagrees</span>` : ""}</td>
-          <td>${esc(LABEL[r.status] || r.status)}${r.decided ? `<span class="alias">decided ${esc(r.decided)}${r.decided_by ? ` by ${esc(r.decided_by)}` : ""}</span>` : ""}${r.curator_note ? `<span class="alias">${speciesText(r.curator_note)}</span>` : ""}</td>
+          <td><div><span class="muted small">Lab:</span> ${r.lab_phenotype ? badge(r.lab_phenotype, 1) : "-"}${r.matches === 0 ? ` <span class="alias">disagrees</span>` : ""}</div><div style="margin-top:4px"><span class="muted small">Comp:</span> ${r.bvbrc_call ? badge(r.bvbrc_call, 1) : "-"}</div></td>
+          <td>${esc(LABEL[r.status] || r.status)}${r.decided ? `<span class="alias">decided ${esc(fmtIST(r.decided))}${r.decided_by ? ` by ${esc(r.decided_by)}` : ""}</span>` : ""}${r.curator_note ? `<span class="alias">${speciesText(r.curator_note)}</span>` : ""}</td>
           <td>${actions(r)}</td></tr>`).join("")
           : `<tr><td colspan="8" class="muted">Nothing in this list.</td></tr>`);
       $$("#c-table button[data-a]").forEach(b => b.onclick = async () => {

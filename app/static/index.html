@@ -177,27 +177,25 @@
   <div class="page-head"><h2>Submit an isolate</h2><p>Enter a BV-BRC Genome ID or an NCBI accession linked to BV-BRC. CiproTyper checks for duplicates, verifies species and ciprofloxacin phenotype in BV-BRC, fetches the assembly for typing, and queues the derived genotype for curation.</p></div>
   <div class="grid2">
     <form class="band" id="sf" autocomplete="off">
+      <div style="margin-bottom:12px">
+        <label for="s-idtype">Identifier type</label>
+        <select id="s-idtype">
+          <option value="genome_id">BV-BRC Genome ID</option>
+          <option value="assembly_accession">NCBI Assembly Accession</option>
+          <option value="biosample_accession">NCBI BioSample Accession</option>
+          <option value="sra_accession">SRA Run Accession</option>
+          <option value="genbank_accessions">GenBank Accession</option>
+        </select>
+      </div>
+      <div style="margin-bottom:12px">
+        <label for="s-gid">Genome / Accession ID</label>
+        <div style="display:flex;gap:8px;align-items:stretch"><input type="text" id="s-gid" required autocomplete="off" spellcheck="false" style="flex:1;min-width:0;font-size:1rem;padding:10px 12px"><button class="btn line" type="button" id="s-look" style="white-space:nowrap;padding:10px 16px">Fetch data</button></div>
+      </div>
+      <div id="s-name" class="muted" style="margin:-4px 0 12px;font-size:.9rem" aria-live="polite"></div>
       <div class="row2">
         <div><label for="s-sp">Species</label><select class="species-select" id="s-sp" required></select></div>
         <div><label for="s-hb">Isolation source</label><select id="s-hb" required></select></div>
       </div>
-      <div class="row2">
-        <div>
-          <label for="s-idtype">Identifier type</label>
-          <select id="s-idtype">
-            <option value="genome_id">BV-BRC Genome ID</option>
-            <option value="assembly_accession">NCBI Assembly Accession</option>
-            <option value="biosample_accession">NCBI BioSample Accession</option>
-            <option value="sra_accession">SRA Run Accession</option>
-            <option value="genbank_accessions">GenBank Accession</option>
-          </select>
-        </div>
-        <div>
-          <label for="s-gid">Genome / Accession ID</label>
-          <div style="display:flex;gap:8px"><input type="text" id="s-gid" required autocomplete="off" spellcheck="false"><button class="btn line" type="button" id="s-look">Look up</button></div>
-        </div>
-      </div>
-      <div id="s-name" class="muted" style="margin:-4px 0 12px;font-size:.9rem" aria-live="polite"></div>
       <div class="row2">
         <div><label for="s-country">Country (type to search)</label><input type="text" id="s-country" list="dl-country" autocomplete="off"><datalist id="dl-country"></datalist></div>
         <div><label for="s-year">Collection year</label><input type="text" id="s-year" inputmode="numeric" maxlength="4" placeholder="2024"></div>
@@ -210,9 +208,7 @@
       <div style="margin-bottom:12px"><label for="s-pub">Publication (optional)</label><input type="text" id="s-pub" maxlength="300" placeholder="DOI (10.1038/...) or web link"></div>
       <div style="margin-bottom:12px"><label for="s-email">Contact email (required)</label><input type="email" id="s-email" required placeholder="name@institute.org"></div>
       <button class="btn solid block" id="s-go" type="submit">Submit for curation</button>
-      <p class="muted" style="font-size:.85rem;margin:8px 0 0">You will be asked to read and agree to a short consent notice when you press the button. <button type="button" class="linklike" id="s-consent-link">Read it now</button>.</p>
       <div id="s-err"></div>
-      <p class="muted" style="font-size:.85rem;margin-top:10px">Trouble submitting or a question about a result? Write to <a href="mailto:jisiasr.sclab@gmail.com">jisiasr.sclab@gmail.com</a>.</p>
     </form>
     <div>
       <div class="band" id="s-track">
@@ -451,20 +447,20 @@
 
 </main>
 
-<script src="/static/app.js?v=submit-bvbrc-2"></script>
+<script src="/static/app.js?v=submit-bvbrc-4"></script>
 
 <dialog id="consent" class="consent" aria-labelledby="consent-title">
   <h2 id="consent-title">Before you submit</h2>
-  <p class="muted small" style="margin:0 0 8px">Please read this notice. <span id="consent-ver-line">Notice version <span id="consent-ver"></span>.</span></p>
+  <p class="muted small" style="margin:0 0 8px">Please read this notice before submitting.</p>
   <div class="consent-body" tabindex="0">
     <ol>
-      <li><b>Your sequence is not kept.</b> The file you upload is analysed in a temporary folder and deleted. Ciprotyper keeps only what is read from it (the ciprotype, the residues, the sequence type and the prediction), together with the details you type.</li>
-      <li><b>A curator reviews it.</b> Your isolate is added to the repository only if a curator approves it. Approval needs a laboratory phenotype and a complete ciprotype. A curator may reject it, or contact you about it.</li>
-      <li><b>If approved, it becomes public.</b> The isolate is shown in Browse and in the CSV, JSON and API downloads, open to anyone, and it counts in the Ciprotyper statistics and predictions. That includes the genome ID and name, species, source, country, year, laboratory phenotype, ciprotype and sequence type, and <b>your submitter name, affiliation, publication link and the date</b> of submission.</li>
+      <li><b>The genome sequence is not kept.</b> The assembly fetched from BV-BRC is analysed in a temporary folder and deleted. CiproTyper keeps only what is read from it (the ciprotype, the residues, the sequence type and the prediction), together with the BV-BRC metadata and the details you enter.</li>
+      <li><b>A curator reviews it.</b> Your isolate is added to the repository only if a curator approves it. Approval requires verified ciprofloxacin phenotype data in BV-BRC and a complete ciprotype. A curator may reject it, or contact you about it.</li>
+      <li><b>If approved, it becomes public.</b> The isolate is shown in Browse and in the CSV, JSON and API downloads, open to anyone, and it counts in the CiproTyper statistics and predictions. That includes the BV-BRC genome ID and name, species, isolation source, country, year, ciprofloxacin phenotype from BV-BRC, ciprotype and sequence type, and <b>your submitter name, affiliation, publication link and the date</b> of submission.</li>
       <li><b>Your email stays private.</b> It is used only by the curators to contact you about this submission. It is not shown in the repository or the downloads. Backup copies of submissions, including the email, may be kept in a private repository of the site.</li>
-      <li><b>You confirm that</b> you are entitled to share this data; that it contains no personal information about patients or other people; that any ethical approval or consent needed for the isolate has been obtained; and that the laboratory phenotype is correct to the best of your knowledge.</li>
-      <li><b>Changes and removal.</b> You can ask the curators (the address is on the About page) to correct or remove your isolate. An approved isolate can be taken out of the repository.</li>
-      <li><b>Your agreement is recorded</b> with the submission: the time, and the version of this notice.</li>
+      <li><b>You confirm that</b> the submitted BV-BRC or NCBI identifier and accompanying metadata are accurate to the best of your knowledge and contain no personal information about patients or other people.</li>
+      <li><b>Changes and removal.</b> You can ask the curators at <a href="mailto:jisiasr.sclab@gmail.com">jisiasr.sclab@gmail.com</a> to correct or remove your isolate. An approved isolate can be taken out of the repository.</li>
+      <li><b>Your agreement is recorded</b> with the submission timestamp.</li>
     </ol>
   </div>
   <label class="consent-check" id="consent-check-row"><input type="checkbox" id="consent-ok"> I have read this notice and I agree.</label>
