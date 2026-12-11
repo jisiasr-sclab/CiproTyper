@@ -820,7 +820,7 @@ function drawPocket(svg, items) {
       <text x="${cx}" y="141" font-size="15.5">+ 4 H₂O</text><text x="${cx}" y="164" font-size="15.5">+ ciprofloxacin</text></g>`;
 }
 
-const COMMON_TETRATYPES = ["SDSE", "INIE", "IDIE", "LNIE", "LDSE", "FNSK"];
+const COMMON_TETRATYPES = ["SDSE", "INIE", "IDIE", "LNIE", "LNIV", "LDSE"];
 
 function initTetratypePanel(panel, prefix = "", optsCfg = {}) {
   const content = $("#qrdr-panel").content.cloneNode(true);
