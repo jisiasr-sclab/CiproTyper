@@ -245,10 +245,15 @@ const helixLines = (label, v) => `<p class="formula wrap">${label} GyrA helix ${
    A call needs all four residues in one column; the last row says whether they are. */
 function critTable(positions) {
   const boxed = positions.flatMap(x => [...(x.susceptible || []), ...(x.resistant || [])]).filter(c => c.hit);
-  const filledNote = boxed.some(c => c.observed)
-    ? '<p class="tnote">Your residue(s): Bold and box-filled one(s).</p>' : "";
-  const outlinedNote = boxed.some(c => !c.observed)
-    ? '<p class="tnote">An outlined box marks a possible variant.</p>' : "";
+  const hasObs = boxed.some(c => c.observed);
+  const hasPos = boxed.some(c => !c.observed);
+  const sampleNote = hasObs && hasPos
+    ? '<p class="tnote">Your residue(s): bold, filled boxes mark residues observed in our dataset, while outlined boxes mark possible variants.</p>'
+    : hasObs
+      ? '<p class="tnote">Your residue(s): bold, filled boxes mark residues observed in our dataset.</p>'
+      : hasPos
+        ? '<p class="tnote">Your residue(s): outlined boxes mark possible variants.</p>'
+        : "";
   const byLine = (list, f) => { const m = {}; (list || []).forEach(c => (m[c.line || 0] = m[c.line || 0] || []).push(c)); return Object.keys(m).sort((a, b) => a - b).map(i => f(m[i])).join(""); };
   const cell = (x, side) => {
     const res = side === "s" ? x.susceptible : x.resistant, props = side === "s" ? x.susceptible_props : x.resistant_props, label = side === "s" ? x.susceptible_label : x.resistant_label;
@@ -257,7 +262,7 @@ function critTable(positions) {
   };
   return `<div class="scroll"><table class="rtab cp1"><tr><th>Amino acid position</th><th>Susceptible</th><th>Resistant</th></tr>${positions.map(x =>
     `<tr><td class="nw"><b>${esc(x.position)}</b>${x.column === "neither" ? `<span class="alias">sample: ${esc(x.residue)}, not in this table</span>` : ""}</td>${cell(x, "s")}${cell(x, "r")}</tr>`).join("")}</table></div>
-    <p class="tnote">Residues observed in our dataset are marked in bold, and the remaining ones are possible variants based on physicochemical features.</p>${filledNote}${outlinedNote}${positions.some(x => x.exception) ? `<p class="tnote">${esc(CP1_EXC)}</p>` : ""}`;
+    <p class="tnote">Residues observed in our dataset are marked in bold, and the remaining ones are possible variants based on physicochemical features.</p>${sampleNote}${positions.some(x => x.exception) ? `<p class="tnote">${esc(CP1_EXC)}</p>` : ""}`;
 }
 /* number line: sample and reference <H> against the cutoff; extra = typical resistant and susceptible isolates */
 function hChart(sample, ref, cutoff, extra) {
@@ -815,9 +820,11 @@ function drawPocket(svg, items) {
       <text x="${cx}" y="141" font-size="15.5">+ 4 H₂O</text><text x="${cx}" y="164" font-size="15.5">+ ciprofloxacin</text></g>`;
 }
 
+const COMMON_TETRATYPES = ["SDSE", "INIE", "IDIE", "LNIE", "LDSE", "FNSK"];
+
 function initTetratypePanel(panel, prefix = "", optsCfg = {}) {
   const content = $("#qrdr-panel").content.cloneNode(true);
-  const input = $("#t-custom", content), species = $("#t-sp", content), choices = $("#t-pick", content);
+  const input = $("#t-custom", content), choices = $("#t-pick", content);
   const summary = $("#t-kv", content), explanation = $("#t-why", content), svg = $("#pocket", content);
   if (prefix) {
     for (const attr of ["id", "for", "aria-describedby"]) {
@@ -832,8 +839,7 @@ function initTetratypePanel(panel, prefix = "", optsCfg = {}) {
     cp1Box.style.marginTop = "14px";
     panel.appendChild(cp1Box);
   }
-  species.innerHTML = opts(Object.entries(SP));
-  let request = 0, selection = 0;
+  let request = 0;
   function clearReading(message = "") {
     ++request;
     drawPocket(svg, []);
@@ -858,7 +864,7 @@ function initTetratypePanel(panel, prefix = "", optsCfg = {}) {
     const inRepo = recordedTetratype(t);
     $$("button", choices).forEach(b => b.classList.toggle("on", b.dataset.t === t));
     try {
-      const details = await api("/api/v1/grammar?" + new URLSearchParams({residues:t, species:species.value}));
+      const details = await api("/api/v1/grammar?" + new URLSearchParams({residues: t}));
       if (id !== request) return;
       const notes = referenceContacts(details.positions);
       drawPocket(svg, notes);
@@ -874,31 +880,13 @@ function initTetratypePanel(panel, prefix = "", optsCfg = {}) {
       if (id === request) explanation.textContent = e.message;
     }
   }
-  const pick = async () => {
-    const id = ++selection;
-    input.value = ""; choices.replaceChildren();
-    clearReading("Loading repository examples…");
-    try {
-      const r = await api(`/api/v1/rules?species=${encodeURIComponent(species.value)}&habitat=ALL`);
-      if (selection !== id) return;
-      const counts = new Map();
-      r.rows.forEach(({tetratype, n_isolates}) => counts.set(tetratype, (counts.get(tetratype) || 0) + n_isolates));
-      const top = [...counts].sort((a,b) => b[1]-a[1]).slice(0,8).map(([k]) => k.replace(/-/g,""));
-      choices.innerHTML = top.map(t => `<button type="button" data-t="${esc(t)}">${esc(t.split("").join("-"))}</button>`).join("");
-      $$("button", choices).forEach(b => b.onclick = () => { input.value = ""; showTetra(b.dataset.t); });
-      if (input.value) return;
-      if (top.length) showTetra(top[0]);
-      else clearReading("No reference tetratypes for this species.");
-    } catch (e) {
-      if (id === selection && !input.value) clearReading(e.message);
-    }
-  };
-  species.onchange = pick;
+  choices.innerHTML = COMMON_TETRATYPES.map(t => `<button type="button" data-t="${esc(t)}">${esc(t.split("").join("-"))}</button>`).join("");
+  $$("button", choices).forEach(b => b.onclick = () => { input.value = ""; showTetra(b.dataset.t); });
   input.oninput = () => {
     const t = input.value.replace(/[-\s]/g,"").toUpperCase();
     showTetra(t);
   };
-  pick();
+  showTetra(COMMON_TETRATYPES[0]);
 }
 INIT.theory = async () => {
   const st = $("#cp1-static"); if (st) st.innerHTML = cp1Static();

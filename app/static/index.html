@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Public+Sans:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/static/style.css?v=qrdr-panel-2">
+<link rel="stylesheet" href="/static/style.css?v=qrdr-panel-3">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -246,14 +246,14 @@
   <div class="band qrdr-interactions" id="t-interactions"></div>
   <template id="qrdr-panel">
     <h3>How the four QRDR residues interact with ciprofloxacin</h3>
-    <p>Ciprofloxacin binds Mg²⁺, which is coordinated by four water molecules. Water molecules form hydrogen bonds with nearby protein residues, helping anchor the drug to its target. The diagram shows the GyrA and ParC positions together for comparison.</p>
+    <p>Ciprofloxacin binds Mg²⁺ ion, which is coordinated by four water molecules. Water molecules form hydrogen bonds with nearby protein residues, helping anchor the drug to its target. The diagram shows the GyrA and ParC positions together for comparison.</p>
     <div class="t-controls">
       <div>
-        <label for="t-sp">Common tetratypes by species</label><select class="species-select" id="t-sp"></select>
+        <label>Common tetratypes</label>
         <div class="pick" id="t-pick"></div>
       </div>
       <div>
-        <label for="t-custom">Enter any tetratype (observed or custom)</label>
+        <label for="t-custom">Enter any tetratype</label>
         <input type="text" class="tetra-input" id="t-custom" maxlength="7" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Four residues, e.g. S-D-S-E" aria-describedby="t-order">
         <small class="tetra-order" id="t-order">GyrA-83, GyrA-87, ParC-80, ParC-84</small>
       </div>
@@ -448,7 +448,7 @@
 
 </main>
 
-<script src="/static/app.js?v=submit-bvbrc-4"></script>
+<script src="/static/app.js?v=qrdr-panel-3"></script>
 
 <dialog id="consent" class="consent" aria-labelledby="consent-title">
   <h2 id="consent-title">Before you submit</h2>
