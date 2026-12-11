@@ -389,7 +389,7 @@
 
 <!-- TERMS -->
 <section id="p-terms" class="page">
-  <div class="page-head"><h2>Terms and conditions</h2><p>Last updated November 2026. By using Ciprotyper you agree to these terms. <a href="#/about">&larr; About</a></p></div>
+  <div class="page-head"><h2>Terms and conditions</h2><p>Last updated December 2026. By using Ciprotyper you agree to these terms. <a href="#/about">&larr; About</a></p></div>
   <div class="band">
     <p><b>Using the site.</b> Use is free. So that everyone gets a fair share, limits apply to file size, the number of genomes per request and the number of submissions per hour. A request over a limit is refused with a message that says how long to wait. If an address keeps going over the limits, or its use slows the service for others, we may pause or block that address.</p>
     <p><b>Fair use and REST API rate limits.</b> Scripts and calls to the REST API (<span class="mono">/api/v1</span>) must respect the server&#39;s limits and must not overload or disrupt the hosting infrastructure. The current limits are:</p>
@@ -400,7 +400,7 @@
       <li>Predict accepts genome files up to 10 MB each. The submission file limit is 60 MB. Pasted sequences can be up to 10 MB.</li>
     </ul>
     <p>The limits may change as the service grows.</p>
-    <p><b>Submitting an isolate.</b> Submit only data you are entitled to share, with no personal information about patients or other people. Before you submit you agree to the consent notice. Curators decide whether an isolate is added. An approved isolate becomes public: it is shown in Browse and in the downloads and API, counts in the statistics and predictions, and may be removed again later. The genome file itself is not kept.</p>
+    <p><b>Submitting an isolate.</b> Submit only data you are entitled to share, with no personal information about patients or other people. Before you submit you agree to the consent notice. Curators decide whether an isolate is added. An approved isolate becomes public: it is shown in Browse and in the downloads and API, counts in the statistics and predictions, and may be removed again later. The genome file itself is not kept. Automated submission and review-status emails are delivered via a third-party transactional email service (Brevo), subject to that provider&#39;s separate terms and privacy policy.</p>
     <p><b>Data, credit and source code.</b> The reference data come from Ghosh et al. (2026) and public sources such as BV-BRC and PubMLST, which have their own terms. If you use Ciprotyper or its data, please cite the study (see <a href="#/about">About</a>) and the tools on the <a href="#/references">References</a> page. The source code is on <a href="https://github.com/jisiasr-sclab/CiproTyper" target="_blank" rel="noopener">GitHub</a>; see the repository for its licence.</p>
     <p><b>Accuracy.</b> On our reference isolates, Ciprotyper&#39;s calls agree with the laboratory phenotype in roughly 97&ndash;99% of cases, depending on the species. A call is a prediction, so please treat it as an estimate. We cannot take responsibility for any harm that follows from relying on it.</p>
     <p><b>Changes to these terms.</b> We may change these terms from time to time.</p>
@@ -409,7 +409,7 @@
 
 <!-- PRIVACY -->
 <section id="p-privacy" class="page">
-  <div class="page-head"><h2>Privacy policy</h2><p>Last updated November 2026. <a href="#/about">&larr; About</a></p></div>
+  <div class="page-head"><h2>Privacy policy</h2><p>Last updated December 2026. <a href="#/about">&larr; About</a></p></div>
   <div class="band">
     <p><b>What we do not collect.</b> There are no accounts, no advertising and no tracking or analytics. The site sets no cookies and stores nothing in your browser. Sequences you upload for a prediction are deleted after analysis.</p>
     <p><b>Predictions.</b> A genome you upload, paste or fetch with a BV-BRC ID is analysed in a temporary folder and deleted when the request ends. The prediction is not stored. For a BV-BRC ID, the ID is sent to BV-BRC to get the assembly. The result of an identical request may be reused for a short time.</p>
@@ -417,10 +417,11 @@
     <p><b>Who sees what.</b></p>
     <ul>
       <li>If an isolate is approved, it is public: the isolate data, your submitter name, affiliation, publication link and the submission date are shown in Browse and in the downloads and API.</li>
-      <li>Your email stays private. Only the curators use it, to contact you about your submission.</li>
+      <li>Your email stays private. It is used only to send automated submission status notifications and by the curators to contact you about your submission.</li>
       <li>Anyone who has your submission ID can see its status and the prediction, but not your name or email.</li>
     </ul>
     <p><b>Stored on the server.</b> Submission records, including the email address, are stored on the server and are available only to the maintainers. When you enter a BV-BRC genome ID, the ID is sent to BV-BRC to get the assembly; nothing else about you is sent.</p>
+    <p><b>Third-party email delivery.</b> To send automated confirmation and review-status emails (submission received, approved, or rejected), your submitter name, contact email address, and submission summary are transmitted to <a href="https://www.brevo.com/legal/privacypolicy/" target="_blank" rel="noopener">Brevo</a>, an external transactional email provider. Brevo processes this data under its own separate privacy policy and terms.</p>
     <p><b>IP addresses and logs.</b> Your IP address is used only to limit repeated requests and is not stored with your submission. The hosting service may keep its own logs.</p>
     <p><b>Keeping and removing data.</b> Submissions are kept until they are removed. To correct or remove your submission, write to <a href="mailto:jisiasr.sclab@gmail.com">jisiasr.sclab@gmail.com</a> with your submission ID. We can remove the record and take an approved isolate out of the repository, the statistics and the predictions. Copies that other people already downloaded cannot be recalled.</p>
     <p><b>Changes.</b> We may update this policy and will change the date above.</p>
@@ -457,7 +458,7 @@
       <li><b>The genome sequence is not kept.</b> The assembly fetched from BV-BRC is analysed in a temporary folder and deleted. CiproTyper keeps only what is read from it (the ciprotype, the residues, the sequence type and the prediction), together with the BV-BRC metadata and the details you enter.</li>
       <li><b>A curator reviews it.</b> Your isolate is added to the repository only if a curator approves it. Approval requires verified ciprofloxacin phenotype data in BV-BRC and a complete ciprotype. A curator may reject it, or contact you about it.</li>
       <li><b>If approved, it becomes public.</b> The isolate is shown in Browse and in the CSV, JSON and API downloads, open to anyone, and it counts in the CiproTyper statistics and predictions. That includes the BV-BRC genome ID and name, species, isolation source, country, year, ciprofloxacin phenotype from BV-BRC, ciprotype and sequence type, and <b>your submitter name, affiliation, publication link and the date</b> of submission.</li>
-      <li><b>Your email stays private.</b> It is used only by the curators to contact you about this submission. It is not shown in the repository or the downloads. Backup copies of submissions, including the email, may be kept in a private repository of the site.</li>
+      <li><b>Your email stays private.</b> It is used only to send automated status emails (submission receipt, approval, or rejection) and by the curators to contact you about this submission. Automated emails are delivered through a third-party transactional email service (<a href="https://www.brevo.com/legal/privacypolicy/" target="_blank" rel="noopener">Brevo</a>), which processes your name and email address under its own privacy policy. Your email is not shown in the repository or the downloads. Backup copies of submissions, including the email, may be kept in a private repository of the site.</li>
       <li><b>You confirm that</b> the submitted BV-BRC or NCBI identifier and accompanying metadata are accurate to the best of your knowledge and contain no personal information about patients or other people.</li>
       <li><b>Changes and removal.</b> You can ask the curators at <a href="mailto:jisiasr.sclab@gmail.com">jisiasr.sclab@gmail.com</a> to correct or remove your isolate. An approved isolate can be taken out of the repository.</li>
       <li><b>Your agreement is recorded</b> with the submission timestamp.</li>
