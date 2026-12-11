@@ -627,6 +627,20 @@ def audit(who: str, ip: str, action: str, job_id: str, detail: str = "") -> None
         db.close()
 
 
+def get_submission_contact(job_id: str) -> dict | None:
+    """Return minimal submission fields needed to notify the submitter by email."""
+    db = conn()
+    try:
+        r = db.execute(
+            "SELECT job_id, status, species, genome_id, genome_name, septatype, submitter, email, curator_note "
+            "FROM submissions WHERE job_id=?",
+            (job_id,),
+        ).fetchone()
+        return dict(r) if r else None
+    finally:
+        db.close()
+
+
 def decide(job_id: str, action: str, note: str = "", by: str = "") -> dict:
     """approve: pending, needs review or rejected -> approved. reject: pending, needs review or approved -> rejected.
     Rejecting an approved submission removes its isolate again and takes its vote out of the rules.

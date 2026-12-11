@@ -26,7 +26,7 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import bvbrc, countries, grammar, persist, rules, septatype
+from . import bvbrc, countries, grammar, mailer, persist, rules, septatype
 from .config import (CONSENT_VERSION, ADMIN_LOCK_S, ADMIN_MAX_FAILS, ADMIN_TOKEN, HABITATS, MAX_PASTE_MB, MAX_PREDICT_UPLOAD_MB, MAX_UPLOAD_MB, RATE_PREDICT_PER_HOUR,
                      RATE_SUBMIT_PER_HOUR, SOURCES, SPECIES, VERSION)
 
@@ -813,6 +813,7 @@ def submit(species: str = Form(...), habitat: str = Form(...), id_type: str = Fo
              lab_phenotype=amr.get("lab_phenotype") or None, email=email.strip(), submitter=submitter.strip()[:120],
              affiliation=affiliation.strip()[:200] or None, publication=pub or None, consent_version=CONSENT_VERSION)
     sub = rules.create_submission(d, result)
+    mailer.send_submission_received({**d, "job_id": sub["job_id"], "septatype": result.get("septatype")})
     return sub | {"result": result, "bvbrc_amr": amr, "genome_id": gid}
 
 
@@ -846,6 +847,13 @@ def decide(d: Decision, request: Request):
     try:
         out = rules.decide(d.job_id, d.action, d.note[:300], who)
         rules.audit(who, ip, d.action, d.job_id, d.note)
+        if d.action in ("approve", "reject"):
+            rec = rules.get_submission_contact(d.job_id)
+            if rec and rec.get("email"):
+                if d.action == "approve":
+                    mailer.send_submission_approved(rec, d.note[:300])
+                else:
+                    mailer.send_submission_rejected(rec, rec.get("curator_note") or d.note[:300])
         return out
     except KeyError as e:
         raise HTTPException(404, str(e))

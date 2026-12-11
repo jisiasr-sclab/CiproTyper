@@ -73,4 +73,10 @@ MLST_SPECIES_MIN_ID = float(os.environ.get("MLST_SPECIES_MIN_ID", "90"))  # ever
 
 # ---- consent notice shown before a submission. Change this label whenever the wording of the notice changes: a submission
 # is accepted only with the current label, and the label and time are stored with it.
-CONSENT_VERSION = "2026-11-1"
+CONSENT_VERSION = "2026-12-1"
+
+# ---- transactional email notifications via Brevo (optional; disabled when BREVO_API_KEY is unset)
+BREVO_API_KEY = os.environ.get("BREVO_API_KEY", "").strip()
+BREVO_SENDER_EMAIL = os.environ.get("BREVO_SENDER_EMAIL", "jisiasr.sclab@gmail.com").strip()
+BREVO_SENDER_NAME = os.environ.get("BREVO_SENDER_NAME", "CiproTyper").strip()
+SITE_URL = os.environ.get("SITE_URL", "https://ciprotyper.onrender.com").strip().rstrip("/")
