@@ -665,6 +665,7 @@ def bvbrc_resolve(id_type: str = "genome_id", value: str = ""):
             "country": canon_country or "",
             "year": year4,
             "isolation_source": meta.get("isolation_source") or "",
+            "habitat_detected": bvbrc.detect_habitat(meta) or "",
             "assembly_accession": meta.get("assembly_accession") or "",
             "biosample_accession": meta.get("biosample_accession") or "",
             "sra_accession": meta.get("sra_accession") or "",

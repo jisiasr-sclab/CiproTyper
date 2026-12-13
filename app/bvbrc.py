@@ -248,6 +248,35 @@ def detect_species(meta: dict):
             return key
     return None
 
+_HABITAT_MISSING = {"", "missing", "unknown", "not applicable", "n/a", "na", "none", "not collected", "not provided", "not available", "unclassified"}
+_HABITAT_RULES = (
+    ("CSF", re.compile(r"\b(csf|cerebrospinal|spinal fluid|meningit\w*)\b")),
+    ("URINE", re.compile(r"\b(urine|urinary|uti|bladder|midstream|urogenital)\b")),
+    ("FECAL", re.compile(r"\b(stool|fecal|faecal|feces|faeces|rectal|rectum|cloaca\w*|gut|bowel|intestin\w*|diarrh\w*|colon|cecal|caecal|enteric)\b")),
+    ("BLOOD", re.compile(r"\b(blood|bloodstream|bacterem\w*|bacteraem\w*|sepsis|septic\w*|serum|plasma|hemoculture|haemoculture)\b")),
+    ("RESPIRATORY", re.compile(r"\b(sputum|lung|bronchoalveolar|bal|trachea\w*|endotracheal|bronch\w*|respiratory|nasopharyn\w*|oropharyn\w*|throat|pharyn\w*|sinus|nasal|pleural|pneumonia|airway)\b")),
+    ("ABDOMINAL", re.compile(r"\b(abdom\w*|bile|biliary|periton\w*|ascit\w*|liver|hepatic|gallbladder|pancrea\w*|appendix|appendic\w*)\b")),
+    ("GENITAL", re.compile(r"\b(genital|vagin\w*|cervi\w*|uterin\w*|uterus|endometr\w*|semen|sperm|urethr\w*|prostat\w*|placent\w*|amniotic)\b")),
+    ("WOUND", re.compile(r"\b(wound|pus|abscess|skin|soft tissue|ulcer|burn|surgical site|exudate|cellulitis|lesion|cutaneous|bone|joint|synovial|ear|eye|conjunctiv\w*)\b")),
+    ("FOOD", re.compile(r"\b(food|foodborne|meat|beef|pork|poultry|chicken|turkey|retail|milk|dairy|cheese|egg|lettuce|spinach|salad|vegetable|fruit|sprout|seafood|oyster|shrimp|sausage|carcass)\b")),
+    ("ENVIRONMENT", re.compile(r"\b(environment\w*|water|wastewater|sewage|river|lake|pond|stream|marine|ocean|soil|sediment|sludge|effluent|sink|drain|biofilm|surface|hospital environment)\b")),
+    ("ANIMAL", re.compile(r"\b(animal|livestock|cattle|bovine|cow|calf|swine|pig|porcine|avian|broiler|dog|canine|cat|feline|horse|equine|sheep|ovine|goat|caprine|wildlife|bird|mouse|rat|veterinary)\b")),
+)
+
+
+def detect_habitat(meta: dict) -> str | None:
+    """Map BV-BRC isolation_source (and non-human host_name as fallback) to a CiproTyper habitat key, or None."""
+    src = (meta.get("isolation_source") or "").strip().lower()
+    if src and src not in _HABITAT_MISSING:
+        for key, rx in _HABITAT_RULES:
+            if rx.search(src):
+                return key
+    host = (meta.get("host_name") or "").strip().lower()
+    if host and host not in _HABITAT_MISSING and "homo sapiens" not in host and "human" not in host:
+        return "ANIMAL"
+    return None
+
+
 
 def _download(url: str, accept: str, max_bytes: int) -> bytes:
     req = urllib.request.Request(url, headers={**UA, "Accept": accept})
