@@ -344,12 +344,9 @@ function renderResult(r, extra) {
       : `New ciprotype, so the call comes from the grammar.`;
     h += `<div class="verdict-row">${badge(p.call)}</div><p class="basis">${basis}</p>`;
     const codon = (a && a.recN_codon) || r.recn_codon;
-    if (p.septatype) h += `<div class="sep">${p.septatype.split("-").map((v, i) => {
-      const ch = v !== WILD[i] && !(i >= 5 && v === "0");
-      return `<div class="tile ${ch ? "changed" : ""}"><div class="cell">${esc(v)}</div><small>${predictText(POS[i][1])}</small>${i === 4 && codon ? `<span class="codon">${esc(codon.toLowerCase())}</span>` : ""}</div>`;
-    }).join("")}</div>`;
-    if (r.species === "senterica" && (a && a.recN_syn === "ctg" || String(codon).toUpperCase() === "CTG"))
-      h += `<div class="info">RecN-346 uses the ctg codon for leucine, a high-usage synonymous change flagged in <i>S. enterica</i>.</div>`;
+    if (p.septatype) h += `<div class="sep">${p.septatype.split("-").map((v, i) =>
+      `<div class="tile"><div class="cell">${esc(v)}</div><small>${predictText(POS[i][1])}</small>${i === 4 && codon ? `<span class="codon">${esc(codon.toLowerCase())}</span>` : ""}</div>`
+    ).join("")}</div>`;
     const ml = a && a.mlst;
     if (ml) {
       h += `<p class="stline"><span class="muted">Sequence type</span> ${ml.st ? `<b class="mono">${esc(ml.st)}</b>` : `<span class="muted">${speciesText(ml.note || "not typed")}</span>`}</p>`;
@@ -657,9 +654,15 @@ INIT.submit = () => {
   const cl = $("#s-consent-link"); if (cl) cl.onclick = () => askConsent(true);
   const setDate = () => { $("#s-date").value = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }); };
   setDate();
-  $("#s-sp").innerHTML = opts(Object.entries(SP));
+  $("#s-sp").innerHTML = opts(Object.entries(SP), "Select species");
   $("#dl-country").innerHTML = META.countries.map(c => `<option value="${esc(c)}"></option>`).join("");
-  const upd = () => { setSites($("#s-hb"), $("#s-sp").value, false); }; $("#s-sp").onchange = upd; upd();
+  const upd = () => {
+    const prev = $("#s-hb").value;
+    const sp = $("#s-sp").value;
+    const keys = sp ? (META.habitats[sp] || []).filter(h => h !== "ALL") : META.sources.map(s => s.key);
+    $("#s-hb").innerHTML = opts(keys.map(h => [h, SITE[h] || h]), "Select isolation source");
+    if (prev && keys.includes(prev)) $("#s-hb").value = prev;
+  }; $("#s-sp").onchange = upd; upd();
   const runLookup = async (idType, idVal) => {
     const box = $("#s-name");
     box.dataset.name = ""; box.dataset.gid = "";
@@ -689,12 +692,14 @@ INIT.submit = () => {
       box.dataset.name = m.genome_name || "";
       box.dataset.gid = m.genome_id || "";
       if (m.species_detected && $("#s-sp").value !== m.species_detected) { $("#s-sp").value = m.species_detected; upd(); }
+      if (m.habitat_detected) $("#s-hb").value = m.habitat_detected;
       if (m.country && !$("#s-country").value.trim()) $("#s-country").value = m.country;
       if (m.year && !$("#s-year").value.trim()) $("#s-year").value = m.year;
       const phLines = [];
       if (amr.lab_phenotype) phLines.push(`Laboratory phenotype: <b>${esc(amr.lab_phenotype)}</b>${amr.lab_method ? ` (${esc(amr.lab_method)})` : ""}`);
       if (amr.comp_phenotype) phLines.push(`Computational prediction: <b>${esc(amr.comp_phenotype)}</b>${amr.comp_method ? ` (${esc(amr.comp_method)})` : ""}`);
-      box.innerHTML = `<div class="info" style="margin:6px 0 0"><b><a href="https://www.bv-brc.org/view/Genome/${encodeURIComponent(m.genome_id)}" target="_blank" rel="noopener">BV-BRC ${esc(m.genome_id)} &#8599;</a></b> — ${speciesText(m.genome_name)}<br>${phLines.join(" &middot; ")}. Ready to submit.</div>`;
+      const srcNote = m.isolation_source ? ` &middot; Source: ${esc(m.isolation_source)}` : "";
+      box.innerHTML = `<div class="info" style="margin:6px 0 0"><b><a href="https://www.bv-brc.org/view/Genome/${encodeURIComponent(m.genome_id)}" target="_blank" rel="noopener">BV-BRC ${esc(m.genome_id)} &#8599;</a></b> — ${speciesText(m.genome_name)}${srcNote}<br>${phLines.join(" &middot; ")}. Ready to submit.</div>`;
     } catch (e) {
       box.innerHTML = `<div class="err" style="margin:6px 0 0">${speciesText(e.message)}</div>`;
     }
@@ -733,7 +738,8 @@ INIT.submit = () => {
         <p style="margin:0 0 8px">Thank you for contributing to CiproTyper. Your isolate has been received and queued for curator review.</p>
         <div>Your submission ID: <span class="mono" style="font-size:1.05rem"><b>${esc(r.job_id)}</b></span>
         <button type="button" class="btn line" data-act="copyid" data-id="${esc(r.job_id)}" style="padding:2px 10px;margin-left:6px">Copy</button> <span id="id-done" class="muted small"></span></div>
-        <p class="muted small" style="margin:6px 0 0">Keep this ID and enter it under <b>Track your submission</b> to check the review status.</p></div>` + renderResult(r.result, "");
+        <p class="muted small" style="margin:8px 0 0">Keep this ID and enter it under <b>Track your submission</b> to check the review status at any time.</p>
+        <p class="muted small" style="margin:6px 0 0">You will receive a system-generated confirmation email with your submission ID and tracking link, followed by an automated email update once the curators approve or reject your submission.</p></div>`;
       $("#t-id").value = r.job_id;
       $("#sf").reset(); setDate(); $("#s-name").textContent = ""; $("#s-name").dataset.name = ""; $("#s-name").dataset.gid = ""; upd();
     } catch (ex) { err.innerHTML = `<div class="err">${speciesText(ex.message)}</div>`; }
