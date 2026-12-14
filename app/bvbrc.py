@@ -265,7 +265,8 @@ _HABITAT_RULES = (
 
 
 def detect_habitat(meta: dict) -> str | None:
-    """Map BV-BRC isolation_source (and non-human host_name as fallback) to a CiproTyper habitat key, or None."""
+    """Map BV-BRC isolation_source (and non-human host_name as fallback) to a CiproTyper habitat key.
+    Returns NOT_AVAILABLE when BV-BRC has no isolation source (or marks it missing/unknown/not available)."""
     src = (meta.get("isolation_source") or "").strip().lower()
     if src and src not in _HABITAT_MISSING:
         for key, rx in _HABITAT_RULES:
@@ -274,7 +275,19 @@ def detect_habitat(meta: dict) -> str | None:
     host = (meta.get("host_name") or "").strip().lower()
     if host and host not in _HABITAT_MISSING and "homo sapiens" not in host and "human" not in host:
         return "ANIMAL"
+    if not src or src in _HABITAT_MISSING:
+        return "NOT_AVAILABLE"
     return None
+
+
+def extract_year(meta: dict) -> str:
+    """Extract a 4-digit collection year from BV-BRC collection_year or collection_date, or empty string."""
+    raw = str(meta.get("collection_year") or "").strip()
+    if re.fullmatch(r"\d{4}", raw):
+        return raw
+    cdate = str(meta.get("collection_date") or "").strip()
+    m = re.search(r"\b((?:19|20)\d{2})\b", cdate)
+    return m.group(1) if m else ""
 
 
 
@@ -341,7 +354,7 @@ def validate_identifier(id_type: str, value: str) -> tuple[str, str]:
 def resolve_identifier(id_type: str, value: str) -> list[dict]:
     """Resolve a BV-BRC genome ID or NCBI accession to matching BV-BRC genome records (up to 10)."""
     field, val = validate_identifier(id_type, value)
-    fields = ("genome_id,genome_name,species,isolation_source,collection_year,isolation_country,"
+    fields = ("genome_id,genome_name,species,isolation_source,collection_year,collection_date,isolation_country,"
               "host_name,assembly_accession,biosample_accession,sra_accession,genbank_accessions")
     rows = _get("genome", f"eq({field},{val})&select({fields})&limit(10)")
     return rows or []

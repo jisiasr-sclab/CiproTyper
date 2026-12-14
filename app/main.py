@@ -653,8 +653,7 @@ def bvbrc_resolve(id_type: str = "genome_id", value: str = ""):
                 amr = {"has_cipro": False, "error": f"Could not read BV-BRC AMR records ({type(e).__name__})."}
         raw_country = (meta.get("isolation_country") or "").strip()
         canon_country = countries.canonical(raw_country) if raw_country else None
-        raw_year = str(meta.get("collection_year") or "").strip()
-        year4 = raw_year if re.fullmatch(r"\d{4}", raw_year) else ""
+        year4 = bvbrc.extract_year(meta)
         matches.append({
             "genome_id": gid,
             "genome_name": meta.get("genome_name") or gid,
@@ -806,7 +805,7 @@ def submit(species: str = Form(...), habitat: str = Form(...), id_type: str = Fo
     result["bvbrc_amr"] = amr
     if not country_name and meta.get("isolation_country"):
         country_name = countries.canonical(str(meta.get("isolation_country")))
-    yr = year.strip() or (str(meta.get("collection_year")) if re.fullmatch(r"\d{4}", str(meta.get("collection_year") or "")) else None)
+    yr = year.strip() or (bvbrc.extract_year(meta) or None)
     # keep only derived genotype data. The genome itself is never stored.
     # Store laboratory phenotype strictly in lab_phenotype (None if only computational exists); computational call is kept in result["bvbrc_amr"].
     d = dict(species=species, habitat=habitat, genome_id=gid, genome_name=name or None,

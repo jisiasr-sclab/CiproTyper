@@ -36,6 +36,7 @@ SOURCES = [
     ("FOOD", "Food", "food"),
     ("ANIMAL", "Animal", "animal"),
     ("OTHER", "Other source", "other source"),
+    ("NOT_AVAILABLE", "Not available", "not available"),
 ]
 HABITATS = {sp: [k for k, _, _ in SOURCES] + ["ALL"] for sp in SPECIES}
 
