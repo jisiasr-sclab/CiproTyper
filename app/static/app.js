@@ -693,8 +693,8 @@ INIT.submit = () => {
       box.dataset.gid = m.genome_id || "";
       if (m.species_detected && $("#s-sp").value !== m.species_detected) { $("#s-sp").value = m.species_detected; upd(); }
       if (m.habitat_detected) $("#s-hb").value = m.habitat_detected;
-      if (m.country && !$("#s-country").value.trim()) $("#s-country").value = m.country;
-      if (m.year && !$("#s-year").value.trim()) $("#s-year").value = m.year;
+      if (m.country) $("#s-country").value = m.country;
+      if (m.year) $("#s-year").value = m.year;
       const phLines = [];
       if (amr.lab_phenotype) phLines.push(`Laboratory phenotype: <b>${esc(amr.lab_phenotype)}</b>${amr.lab_method ? ` (${esc(amr.lab_method)})` : ""}`);
       if (amr.comp_phenotype) phLines.push(`Computational prediction: <b>${esc(amr.comp_phenotype)}</b>${amr.comp_method ? ` (${esc(amr.comp_method)})` : ""}`);
