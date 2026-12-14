@@ -332,9 +332,10 @@ function renderResult(r, extra) {
   } else {
     const sitesTxt = (p.reference_sites || []).map(x => `${SITE_LC[x.habitat] || String(x.habitat).toLowerCase()} ${x.n}`).join(", ");
     const cs = p.reference_countries || [], top = cs.slice(0, 3).map(x => `${esc(x.country)} (${x.n})`).join(", ");
-    const countryTxt = !cs.length ? "" : cs.length === 1 ? `, all from ${esc(cs[0].country)}` : `, from ${top}${cs.length > 3 ? ` and ${cs.length - 3} other ${cs.length - 3 === 1 ? "country" : "countries"}` : ""}`;
-    const basis = p.tier === "database" ? `This ciprotype is in <b>${fmt(p.n_isolates)}</b> reference isolates (${esc(sitesTxt)})${countryTxt}.`
-      : p.tier === "database_other_site" ? `Not seen for this isolation source. It is in <b>${fmt(p.n_isolates)}</b> reference isolates from other sources (${esc(sitesTxt)})${countryTxt}.`
+    const spShort = speciesText(SHORT[r.species] || r.species_name || "");
+    const countryTxt = !cs.length ? "" : cs.length === 1 ? `: ${esc(cs[0].country)} (${cs[0].n})` : `: ${top}${cs.length > 3 ? ` and ${cs.length - 3} other ${cs.length - 3 === 1 ? "country" : "countries"}` : ""}`;
+    const basis = p.tier === "database" ? `This ciprotype is in <b>${fmt(p.n_isolates)}</b> reference isolates of ${spShort} (${esc(sitesTxt)})${countryTxt}.`
+      : p.tier === "database_other_site" ? `Not seen for this isolation source. It is in <b>${fmt(p.n_isolates)}</b> reference isolates of ${spShort} from other sources (${esc(sitesTxt)})${countryTxt}.`
       : p.tier === "checkpoints_2_3" ? `Checkpoint 1 is <b>inconclusive</b> (see the notes below), so the call comes from checkpoints 2 and 3 only.`
       : `New ciprotype, so the call comes from the <b>tier 2</b> prediction.`;
     h += `<div class="verdict-row">${badge(p.call)}</div>`;
