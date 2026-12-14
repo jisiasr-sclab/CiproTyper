@@ -29,9 +29,9 @@ async function api(url, opts) {
 }
 const callName = c => c;
 const badge = (c, sm) => `<span class="badge ${esc(c)} ${sm ? "sm" : ""}">${esc(sm ? c : callName(c))}</span>`;
-const cpBadge = c => c === "Resistant" || c === "Susceptible" ? badge(c, 1) : `<span class="tag off">inconclusive</span>`;     // checkpoint 2 is inconclusive for any case but L (cta or ctg) and F
-const cpWord = c => c === "Resistant" ? "resistant" : c === "Susceptible" ? "susceptible" : "inconclusive";
-const CP2_RULE = "Susceptible: leucine encoded by cta. Resistant: leucine encoded by ctg, or phenylalanine. Anything else: checkpoint 2 is inconclusive.";
+const cpBadge = c => c === "Resistant" || c === "Susceptible" ? badge(c, 1) : `<span class="tag off"><b>inconclusive</b></span>`;     // checkpoint 2 is inconclusive for any case but L (cta or ctg) and F
+const cpWord = c => c === "Resistant" ? "<b>resistant</b>" : c === "Susceptible" ? "<b>susceptible</b>" : "<b>inconclusive</b>";
+const CP2_RULE = "Susceptible: leucine encoded by cta. Resistant: leucine encoded by ctg, or phenylalanine. Anything else: checkpoint 2 is <b>inconclusive</b>.";
 const bar = (r, s) => { const t = r + s || 1, p = Math.round(100 * r / t); return `<div class="bar" title="${r} resistant, ${s} susceptible"><i class="r" style="width:${p}%"></i><i class="s" style="width:${100 - p}%"></i></div>`; };
 const mutSep = sep => (sep || "").split("-").map((v, i) => i < 5 ? (v !== WILD[i] ? `<span class="mut">${esc(v)}</span>` : esc(v)) : (v === "1" ? `<span class="mut">1</span>` : esc(v))).join("-");
 const withN = arr => arr.map(([v, n]) => [v, `${v} (${fmt(n)})`]);
@@ -239,21 +239,13 @@ const helixStrip = b => `<span class="helix">${b.values.map(v => `<span class="$
 /* the three lines of the <H> calculation for one sample: GyrA helix, ParC helix, combined */
 const helixLines = (label, v) => `<p class="formula wrap">${label} GyrA helix ${v.gyr.start}-${v.gyr.end} ${helixStrip(v.gyr)} sum ${f2(v.gyr.sum)} / ${v.gyr.n} = <b>${f3(v.gyr.mean)}</b></p>
     <p class="formula wrap">${label} ParC helix ${v.parc.start}-${v.parc.end} ${helixStrip(v.parc)} sum ${f2(v.parc.sum)} / ${v.parc.n} = <b>${f3(v.parc.mean)}</b></p>
-    <p class="formula wrap">${label} &lt;H&gt; = (${f3(v.gyr.mean)} + ${f3(v.parc.mean)}) / 2 = <b>${f3(v.mean)}</b></p>`;
+    <p class="formula wrap"><i>${label} &lt;H&gt;</i> = (${f3(v.gyr.mean)} + ${f3(v.parc.mean)}) / 2 = <b>${f3(v.mean)}</b></p>`;
 /* Checkpoint 1 table, in the layout of the authors' table: the residues of each column in order (observed ones in bold) with the
    property text under them. The residue found in the sample is boxed and blinks, and the property it has is highlighted.
    A call needs all four residues in one column; the last row says whether they are. */
 function critTable(positions) {
-  const boxed = positions.flatMap(x => [...(x.susceptible || []), ...(x.resistant || [])]).filter(c => c.hit);
-  const hasObs = boxed.some(c => c.observed);
-  const hasPos = boxed.some(c => !c.observed);
-  const sampleNote = hasObs && hasPos
-    ? '<p class="tnote">Your residue(s): bold, filled boxes mark residues observed in our dataset, while outlined boxes mark possible variants.</p>'
-    : hasObs
-      ? '<p class="tnote">Your residue(s): bold, filled boxes mark residues observed in our dataset.</p>'
-      : hasPos
-        ? '<p class="tnote">Your residue(s): outlined boxes mark possible variants.</p>'
-        : "";
+  const hasHit = positions.some(x => [...(x.susceptible || []), ...(x.resistant || [])].some(c => c.hit));
+  const sampleNote = hasHit ? '<p class="tnote">Your residues are outlined.</p>' : "";
   const byLine = (list, f) => { const m = {}; (list || []).forEach(c => (m[c.line || 0] = m[c.line || 0] || []).push(c)); return Object.keys(m).sort((a, b) => a - b).map(i => f(m[i])).join(""); };
   const cell = (x, side) => {
     const res = side === "s" ? x.susceptible : x.resistant, props = side === "s" ? x.susceptible_props : x.resistant_props, label = side === "s" ? x.susceptible_label : x.resistant_label;
@@ -262,7 +254,7 @@ function critTable(positions) {
   };
   return `<div class="scroll"><table class="rtab cp1"><tr><th>Amino acid position</th><th>Susceptible</th><th>Resistant</th></tr>${positions.map(x =>
     `<tr><td class="nw"><b>${esc(x.position)}</b>${x.column === "neither" ? `<span class="alias">sample: ${esc(x.residue)}, not in this table</span>` : ""}</td>${cell(x, "s")}${cell(x, "r")}</tr>`).join("")}</table></div>
-    <p class="tnote">Residues observed in our dataset are marked in bold, and the remaining ones are possible variants based on physicochemical features.</p>${sampleNote}${positions.some(x => x.exception) ? `<p class="tnote">${esc(CP1_EXC)}</p>` : ""}`;
+    <p class="tnote">Residues observed in our dataset are colored blue, and the remaining ones (colored black) are possible variants based on physicochemical features.</p>${sampleNote}${positions.some(x => x.exception) ? `<p class="tnote">${esc(CP1_EXC)}</p>` : ""}`;
 }
 /* number line: sample and reference <H> against the cutoff; extra = typical resistant and susceptible isolates */
 function hChart(sample, ref, cutoff, extra) {
@@ -286,10 +278,10 @@ function hChart(sample, ref, cutoff, extra) {
 function whyNotApplied(p, c) {
   const k = c.checkpoints, r1 = k.residues, dec = c.decided_by;
   const dim = x => x === "Resistant" ? "hit" : "dim";
-  let h = `<h3>Why ${esc(p.call)}</h3><p class="muted small">Call from checkpoints 2 and 3 only, because checkpoint 1 is inconclusive.</p>`;
-  h += `<div class="crit dim"><h4>Checkpoint 1: residues at GyrA-83, GyrA-87, ParC-80 and ParC-84 <span class="tag off">inconclusive</span></h4><p style="margin:0">${esc(r1.rule)}</p></div>`;
+  let h = `<h3>Why ${esc(p.call)}</h3><p class="muted small">Call from checkpoints 2 and 3 only, because checkpoint 1 is <b>inconclusive</b>.</p>`;
+  h += `<div class="crit dim"><h4>Checkpoint 1: residues at GyrA-83, GyrA-87, ParC-80 and ParC-84 <span class="tag off"><b>inconclusive</b></span></h4><p style="margin:0">${esc(r1.rule)}</p></div>`;
   h += `<div class="crit checkpoint-rule ${dim(k.recn.call)}"><h4>Checkpoint 2: RecN-346 ${cpBadge(k.recn.call)}</h4>
-    <p style="margin:0">${esc(k.recn.text)}.</p><p class="small" style="margin:6px 0 0">${CP2_RULE}</p></div>`;
+    <p style="margin:0">${esc(k.recn.text).replace(/\binconclusive\b/gi, m => `<b>${m}</b>`)}.</p><p class="small" style="margin:6px 0 0">${CP2_RULE}</p></div>`;
   h += `<div class="crit checkpoint-rule ${dim(k.qnr.call)}"><h4>Checkpoint 3: PMQR genes ${badge(k.qnr.call, 1)}</h4>
     <p style="margin:0">${predictText(k.qnr.qnrB2 === false && k.qnr.qnrS1 === false ? "Both qnrB2 and qnrS1 are absent" : k.qnr.text)}.</p><p class="small" style="margin:6px 0 0">Susceptible: both <i>qnrB2</i> and <i>qnrS1</i> absent. Resistant: either or both present.</p></div>`;
   h += `<p class="small" style="margin:10px 0 0"><b>Combined:</b> resistant if checkpoint 2 or 3 is resistant, otherwise susceptible. Checkpoint 2 is ${cpWord(k.recn.call)} and checkpoint 3 is ${cpWord(k.qnr.call)}, so the call is <b>${esc(c.grammar_call)}</b>. Check the selected species and the assembly, then resubmit if needed.</p>`;
@@ -312,16 +304,19 @@ function whyBlock(p, showH = true) {
     ${hChart(hy.mean, null, hy.cutoff)}
     ${helixLines("Sample", hy)}
     <p class="small"><a class="calc-link" href="#/calc?r=${esc(res)}">How is this calculated?</a> &nbsp; <a class="calc-link" href="#/calc?r=${esc(res)}&s=cutoff">Why a cutoff of ${f3(hy.cutoff)}?</a></p></div>` : "";
-  let h = `<h3>${heading}</h3>${referenceNote}<p class="muted small">Highlighted is what applies to this sample.</p>`;
-  h += `<div class="crit ${mixed ? "dim" : dim(r1.call)}"><h4>Checkpoint 1: residues at GyrA-83, GyrA-87, ParC-80 and ParC-84 ${mixed ? `<span class="tag off">inconclusive</span>` : badge(r1.call, 1)}</h4>${critTable(c.positions)}
+  let h = `<h3>${heading}</h3>${referenceNote}`;
+  h += `<div class="crit ${mixed ? "dim" : dim(r1.call)}"><h4>Checkpoint 1: residues at GyrA-83, GyrA-87, ParC-80 and ParC-84 ${mixed ? `<span class="tag off"><b>inconclusive</b></span>` : badge(r1.call, 1)}</h4>${critTable(c.positions)}
     ${resultContactNotes(p)}<p style="margin:8px 0 0">${why1}${mixed ? "" : ` <b>Checkpoint 1 says ${esc(r1.call)}.</b>`}</p></div>`;
   h += hBlock;
   h += `<div class="crit checkpoint-rule ${dim(k.recn.call)}"><h4>Checkpoint 2: RecN-346 ${cpBadge(k.recn.call)}</h4>
-    <p style="margin:0">${esc(k.recn.text)}.</p><p class="small" style="margin:6px 0 0">${CP2_RULE}</p></div>`;
+    <p style="margin:0">${esc(k.recn.text).replace(/\binconclusive\b/gi, m => `<b>${m}</b>`)}.</p><p class="small" style="margin:6px 0 0">${CP2_RULE}</p></div>`;
   h += `<div class="crit checkpoint-rule ${dim(k.qnr.call)}"><h4>Checkpoint 3: PMQR genes ${badge(k.qnr.call, 1)}</h4>
     <p style="margin:0">${predictText(k.qnr.qnrB2 === false && k.qnr.qnrS1 === false ? "Both qnrB2 and qnrS1 are absent" : k.qnr.text)}.</p><p class="small" style="margin:6px 0 0">Susceptible: both <i>qnrB2</i> and <i>qnrS1</i> absent. Resistant: either or both present.</p></div>`;
-  h += mixed ? `<p class="small" style="margin:10px 0 0"><b>Combined:</b> checkpoint 1 is inconclusive, so the call is resistant if checkpoint 2 or 3 is resistant, otherwise susceptible (an inconclusive checkpoint counts for nothing). Checkpoint 2 is ${cpWord(k.recn.call)} and checkpoint 3 is ${cpWord(k.qnr.call)}, so the three checkpoints give <b>${esc(c.grammar_call)}</b>.</p>`
-    : `<p class="small" style="margin:10px 0 0"><b>Combined:</b> susceptible only if all the checkpoints that give a call are susceptible, resistant if any is. Here checkpoint 1 is ${esc(r1.call.toLowerCase())}, checkpoint 2 is ${cpWord(k.recn.call)} and checkpoint 3 is ${cpWord(k.qnr.call)}, so the three checkpoints give <b>${esc(c.grammar_call)}</b>.</p>`;
+  const combEnd = disagreement
+    ? `Although the three-checkpoint rule-based <b>Tier 2 prediction</b> suggests the isolate to be <b>${esc(c.grammar_call.toLowerCase())}</b>, we predict the isolate to be <b>${esc(p.call)}</b> based on the majority-rule <b>Tier 1 prediction</b>.`
+    : `So, we predict the isolate to be <b>${esc(p.call)}</b>.`;
+  const cp1Word = mixed ? "<b>inconclusive</b>" : `<b>${esc(r1.call.toLowerCase())}</b>`;
+  h += `<p class="small" style="margin:10px 0 0"><b>Combined:</b> susceptible only if all the checkpoints that give a call are susceptible, resistant if any is. Here checkpoint 1 is ${cp1Word}, checkpoint 2 is ${cpWord(k.recn.call)} and checkpoint 3 is ${cpWord(k.qnr.call)}. ${combEnd}</p>`;
   return h;
 }
 function renderResult(r, extra) {
@@ -333,27 +328,30 @@ function renderResult(r, extra) {
   if (r.status === "species_mismatch") {
     h += `<h3>No result</h3><p>The genome does not match the selected species, so no sequence type, phenotype or checkpoints are reported. Please check the species and resubmit.</p>`;
   } else if (!p) {
-    h += `<h3>No call could be made</h3><p>${a && a.checkpoint1 && !a.checkpoint1.applicable ? "Checkpoint 1 is inconclusive and checkpoints 2 and 3 have nothing to go on. See the notes below." : "A complete ciprotype could not be built from this input."}</p>`;
+    h += `<h3>No call could be made</h3><p>${a && a.checkpoint1 && !a.checkpoint1.applicable ? "Checkpoint 1 is <b>inconclusive</b> and checkpoints 2 and 3 have nothing to go on. See the notes below." : "A complete ciprotype could not be built from this input."}</p>`;
   } else {
     const sitesTxt = (p.reference_sites || []).map(x => `${SITE_LC[x.habitat] || String(x.habitat).toLowerCase()} ${x.n}`).join(", ");
     const cs = p.reference_countries || [], top = cs.slice(0, 3).map(x => `${esc(x.country)} (${x.n})`).join(", ");
     const countryTxt = !cs.length ? "" : cs.length === 1 ? `, all from ${esc(cs[0].country)}` : `, from ${top}${cs.length > 3 ? ` and ${cs.length - 3} other ${cs.length - 3 === 1 ? "country" : "countries"}` : ""}`;
     const basis = p.tier === "database" ? `This ciprotype is in <b>${fmt(p.n_isolates)}</b> reference isolates (${esc(sitesTxt)})${countryTxt}.`
       : p.tier === "database_other_site" ? `Not seen for this isolation source. It is in <b>${fmt(p.n_isolates)}</b> reference isolates from other sources (${esc(sitesTxt)})${countryTxt}.`
-      : p.tier === "checkpoints_2_3" ? `Checkpoint 1 is inconclusive (see the notes below), so the call comes from checkpoints 2 and 3 only.`
-      : `New ciprotype, so the call comes from the grammar.`;
-    h += `<div class="verdict-row">${badge(p.call)}</div><p class="basis">${basis}</p>`;
+      : p.tier === "checkpoints_2_3" ? `Checkpoint 1 is <b>inconclusive</b> (see the notes below), so the call comes from checkpoints 2 and 3 only.`
+      : `New ciprotype, so the call comes from the <b>tier 2</b> prediction.`;
+    h += `<div class="verdict-row">${badge(p.call)}</div>`;
     const codon = (a && a.recN_codon) || r.recn_codon;
     if (p.septatype) h += `<div class="sep">${p.septatype.split("-").map((v, i) =>
       `<div class="tile"><div class="cell">${esc(v)}</div><small>${predictText(POS[i][1])}</small>${i === 4 && codon ? `<span class="codon">${esc(codon.toLowerCase())}</span>` : ""}</div>`
     ).join("")}</div>`;
+    h += `<p class="basis">${basis}</p>`;
     const ml = a && a.mlst;
     if (ml) {
       h += `<p class="stline"><span class="muted">Sequence type</span> ${ml.st ? `<b class="mono">${esc(ml.st)}</b>` : `<span class="muted">${speciesText(ml.note || "not typed")}</span>`}</p>`;
       if (ml.alleles) h += `<details><summary>MLST alleles (${speciesText(ml.scheme_name || "")})</summary><div class="scroll"><table><tr>${Object.keys(ml.alleles).map(k => `<th>${esc(k)}</th>`).join("")}</tr><tr>${Object.values(ml.alleles).map(v => `<td class="mono">${esc(v)}</td>`).join("")}</tr></table></div></details>`;
     }
     if (p.known) {
-      h += `<p class="stat">${fmt(p.n_resistant)} resistant, ${fmt(p.n_susceptible)} susceptible.</p>${bar(p.n_resistant, p.n_susceptible)}`;
+      const noLab = p.n_no_lab || 0;
+      h += `<p class="stat" style="margin-bottom:2px"><b>Laboratory Confirmation:</b> ${fmt(p.n_resistant)} resistant and ${fmt(p.n_susceptible)} susceptible ${(p.n_resistant + p.n_susceptible) === 1 ? "isolate" : "isolates"}</p>` +
+        `<p class="stat" style="margin-top:0"><b>No Laboratory information:</b> ${fmt(noLab)} ${noLab === 1 ? "isolate" : "isolates"}</p>${bar(p.n_resistant, p.n_susceptible)}`;
       const hasSt = p.reference_sts && p.reference_sts.length;
       if (hasSt || cs.length) {
         const cipLabel = p.septatype ? p.septatype.replace(/-/g, "") : "Ciprotype";
@@ -698,6 +696,7 @@ INIT.submit = () => {
       const phLines = [];
       if (amr.lab_phenotype) phLines.push(`Laboratory phenotype: <b>${esc(amr.lab_phenotype)}</b>${amr.lab_method ? ` (${esc(amr.lab_method)})` : ""}`);
       if (amr.comp_phenotype) phLines.push(`Computational prediction: <b>${esc(amr.comp_phenotype)}</b>${amr.comp_method ? ` (${esc(amr.comp_method)})` : ""}`);
+      if (!phLines.length) phLines.push("BV-BRC ciprofloxacin phenotype: Not available (will be typed by CiproTyper)");
       const srcNote = m.isolation_source ? ` &middot; Source: ${esc(m.isolation_source)}` : "";
       box.innerHTML = `<div class="info" style="margin:6px 0 0"><b><a href="https://www.bv-brc.org/view/Genome/${encodeURIComponent(m.genome_id)}" target="_blank" rel="noopener">BV-BRC ${esc(m.genome_id)} &#8599;</a></b> — ${speciesText(m.genome_name)}${srcNote}<br>${phLines.join(" &middot; ")}. Ready to submit.</div>`;
     } catch (e) {
