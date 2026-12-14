@@ -223,11 +223,17 @@ def send_submission_rejected(sub: dict, note: str = "") -> None:
         ("Status", "Not approved"),
     ]
     if note_clean:
-        rows.append(("Curator note", note_clean))
-    paragraphs = [
+        rows.append(("Reason for rejection", note_clean))
+    paragraphs_html = [
         "Thank you for submitting your isolate to CiproTyper. After curator review, this submission was not approved for inclusion in the repository.",
+        (f"<b>Reason for rejection:</b> {html.escape(note_clean)}" if note_clean else "No additional curator note was provided."),
         "If you believe this was in error or have additional information to share, you may contact the curators using the email address listed below.",
     ]
-    html_body = _wrap_html(name, paragraphs, rows, "View submission status", url)
-    text_body = _wrap_text(name, paragraphs, rows, url)
+    paragraphs_text = [
+        "Thank you for submitting your isolate to CiproTyper. After curator review, this submission was not approved for inclusion in the repository.",
+        (f"Reason for rejection: {note_clean}" if note_clean else "No additional curator note was provided."),
+        "If you believe this was in error or have additional information to share, you may contact the curators using the email address listed below.",
+    ]
+    html_body = _wrap_html(name, paragraphs_html, rows, "View submission status", url)
+    text_body = _wrap_text(name, paragraphs_text, rows, url)
     _send_async(to_email, name, subject, html_body, text_body)

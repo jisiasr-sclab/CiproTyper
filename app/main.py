@@ -686,13 +686,6 @@ def bvbrc_resolve(id_type: str = "genome_id", value: str = ""):
     if not m["in_four_species"]:
         return {"found": True, "eligible": False, "match": m, "matches": matches,
                 "reason": f"BV-BRC lists this genome as '{m['genome_name']}', which is not one of the four Enterobacterales species covered by CiproTyper."}
-    amr = m["amr"] or {}
-    if amr.get("error"):
-        return {"found": True, "eligible": False, "match": m, "matches": matches, "reason": amr["error"]}
-    if not amr.get("has_cipro"):
-        extra = f" (only '{amr['lab_other']}' was found)" if amr.get("lab_other") else ""
-        return {"found": True, "eligible": False, "match": m, "matches": matches,
-                "reason": f"No ciprofloxacin Resistant/Susceptible information (laboratory or computational) was found in BV-BRC for genome {m['genome_id']}{extra}."}
     return {"found": True, "eligible": True, "match": m, "matches": matches}
 
 
@@ -788,10 +781,9 @@ def submit(species: str = Form(...), habitat: str = Form(...), id_type: str = Fo
         raise HTTPException(400, f"Species mismatch: BV-BRC lists genome {gid} as {SPECIES[detected]}, but {SPECIES[species]} was selected.")
     try:
         amr = bvbrc.ciprofloxacin_amr(gid)
-    except Exception as e:
-        raise HTTPException(502, f"Could not read ciprofloxacin phenotype data from BV-BRC ({type(e).__name__}).")
-    if not amr.get("has_cipro"):
-        raise HTTPException(400, f"No ciprofloxacin susceptibility/resistance information (laboratory or computational) was found in BV-BRC for genome {gid}.")
+    except Exception:
+        amr = {"has_cipro": False, "lab_phenotype": None, "lab_method": None, "lab_other": None,
+               "comp_phenotype": None, "comp_method": None, "preferred_phenotype": None, "evidence": None}
     try:
         text = bvbrc.genome_fasta(gid, MAX_UPLOAD_MB * 1024 * 1024)
     except bvbrc.TooLarge as e:

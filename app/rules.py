@@ -174,13 +174,15 @@ def reference_sts(db, species: str, habitat: str, sep: str, top: int = 10) -> li
     if habitat != "ALL":
         where += " AND habitat=?"
         args.append(habitat)
-    rows = db.execute(f"""SELECT COALESCE(st,'ST not recorded') st, COUNT(*) n, SUM(lab_phenotype='Resistant') r
+    rows = db.execute(f"""SELECT COALESCE(st,'ST not recorded') st, COUNT(*) n,
+                          SUM(CASE WHEN lab_phenotype='Resistant' THEN 1 ELSE 0 END) r,
+                          SUM(CASE WHEN lab_phenotype='Susceptible' THEN 1 ELSE 0 END) s
                           FROM isolates WHERE {where} GROUP BY 1 ORDER BY n DESC, st""", args).fetchall()
-    out = [{"st": r["st"], "n": r["n"], "n_resistant": r["r"], "n_susceptible": r["n"] - r["r"]} for r in rows[:top]]
+    out = [{"st": r["st"], "n": r["n"], "n_resistant": r["r"], "n_susceptible": r["s"]} for r in rows[:top]]
     rest = rows[top:]
     if rest:
-        n, r = sum(x["n"] for x in rest), sum(x["r"] for x in rest)
-        out.append({"st": f"{len(rest)} other STs", "n": n, "n_resistant": r, "n_susceptible": n - r})
+        n, r, s = sum(x["n"] for x in rest), sum(x["r"] for x in rest), sum(x["s"] for x in rest)
+        out.append({"st": f"{len(rest)} other STs", "n": n, "n_resistant": r, "n_susceptible": s})
     return out
 
 
@@ -190,9 +192,11 @@ def reference_sites(db, species: str, habitat: str, sep: str) -> list[dict]:
     if habitat != "ALL":
         where += " AND habitat=?"
         args.append(habitat)
-    rows = db.execute(f"""SELECT habitat, COUNT(*) n, SUM(lab_phenotype='Resistant') r FROM isolates
+    rows = db.execute(f"""SELECT habitat, COUNT(*) n,
+                          SUM(CASE WHEN lab_phenotype='Resistant' THEN 1 ELSE 0 END) r,
+                          SUM(CASE WHEN lab_phenotype='Susceptible' THEN 1 ELSE 0 END) s FROM isolates
                           WHERE {where} GROUP BY habitat ORDER BY n DESC, habitat""", args).fetchall()
-    return [{"habitat": r["habitat"], "n": r["n"], "n_resistant": r["r"], "n_susceptible": r["n"] - r["r"]} for r in rows]
+    return [{"habitat": r["habitat"], "n": r["n"], "n_resistant": r["r"], "n_susceptible": r["s"]} for r in rows]
 
 
 def reference_countries(db, species: str, habitat: str, sep: str) -> list[dict]:
@@ -202,16 +206,17 @@ def reference_countries(db, species: str, habitat: str, sep: str) -> list[dict]:
         where += " AND habitat=?"
         args.append(habitat)
     rows = db.execute(f"""SELECT COALESCE(country,'not recorded') country, habitat, COUNT(*) n,
-                          SUM(lab_phenotype='Resistant') r FROM isolates WHERE {where}
+                          SUM(CASE WHEN lab_phenotype='Resistant' THEN 1 ELSE 0 END) r,
+                          SUM(CASE WHEN lab_phenotype='Susceptible' THEN 1 ELSE 0 END) s FROM isolates WHERE {where}
                           GROUP BY 1, habitat""", args).fetchall()
     by = {}
     for r in rows:
         d = by.setdefault(r["country"], {"country": r["country"], "n": 0, "n_resistant": 0, "n_susceptible": 0, "sites": {}, "site_phenotypes": {}})
         d["n"] += r["n"]
         d["n_resistant"] += r["r"]
-        d["n_susceptible"] += r["n"] - r["r"]
+        d["n_susceptible"] += r["s"]
         d["sites"][r["habitat"]] = r["n"]
-        d["site_phenotypes"][r["habitat"]] = {"n": r["n"], "r": r["r"], "s": r["n"] - r["r"]}
+        d["site_phenotypes"][r["habitat"]] = {"n": r["n"], "r": r["r"], "s": r["s"]}
     return sorted(by.values(), key=lambda d: (-d["n"], d["country"]))
 
 
@@ -254,11 +259,22 @@ def predict(species: str, habitat: str, sep: str, recn_codon: str | None = None)
         use = rule or pooled
         if use:
             n, r, s = use["n_isolates"], use["n_resistant"], use["n_susceptible"]
+            scope_hab = "ALL" if pooled else habitat
+            if scope_hab == "ALL":
+                n_no_lab = db.execute(
+                    "SELECT COUNT(*) FROM isolates WHERE species=? AND septatype=? AND (lab_phenotype IS NULL OR lab_phenotype NOT IN ('Resistant','Susceptible'))",
+                    (species, sep),
+                ).fetchone()[0]
+            else:
+                n_no_lab = db.execute(
+                    "SELECT COUNT(*) FROM isolates WHERE species=? AND habitat=? AND septatype=? AND (lab_phenotype IS NULL OR lab_phenotype NOT IN ('Resistant','Susceptible'))",
+                    (species, scope_hab, sep),
+                ).fetchone()[0]
             out.update(call=_label(use["predicted"]), tier="database", known=True, n_isolates=n, n_resistant=r,
-                       n_susceptible=s, confidence=round(use["confidence"], 3))
-            out["reference_sts"] = reference_sts(db, species, "ALL" if pooled else habitat, sep)
-            out["reference_sites"] = reference_sites(db, species, "ALL" if pooled else habitat, sep)
-            out["reference_countries"] = reference_countries(db, species, "ALL" if pooled else habitat, sep)
+                       n_susceptible=s, n_no_lab=n_no_lab, confidence=round(use["confidence"], 3))
+            out["reference_sts"] = reference_sts(db, species, scope_hab, sep)
+            out["reference_sites"] = reference_sites(db, species, scope_hab, sep)
+            out["reference_countries"] = reference_countries(db, species, scope_hab, sep)
             if pooled:
                 out["tier"] = "database_other_site"
                 flags.append("Not seen for this isolation source, so the call uses isolates of this species from all sources.")
@@ -270,8 +286,12 @@ def predict(species: str, habitat: str, sep: str, recn_codon: str | None = None)
                 flags.append("The reference isolates are split evenly, so the paper's rule calls it susceptible.")
             out["grammar_agrees"] = g["call"] == out["call"]       # the page words the result differently when they differ
         else:
+            n_no_lab = db.execute(
+                "SELECT COUNT(*) FROM isolates WHERE species=? AND septatype=? AND (lab_phenotype IS NULL OR lab_phenotype NOT IN ('Resistant','Susceptible'))",
+                (species, sep),
+            ).fetchone()[0]
             out.update(call=g["call"], tier="grammar", known=False, novel=True, grammar_agrees=True, n_isolates=0, n_resistant=0,
-                       n_susceptible=0, confidence=None, reference_sts=[], reference_sites=[], reference_countries=[])
+                       n_susceptible=0, n_no_lab=n_no_lab, confidence=None, reference_sts=[], reference_sites=[], reference_countries=[])
             rows = db.execute("SELECT septatype,n_isolates,n_resistant,n_susceptible,predicted FROM septatypes "
                               "WHERE species=? AND habitat=? AND tetratype=? ORDER BY n_isolates DESC",
                               (species, "ALL", "-".join(parts[:4]))).fetchall()
@@ -672,13 +692,8 @@ def decide(job_id: str, action: str, note: str = "", by: str = "") -> dict:
             raise ValueError("action must be approve, reject or delete")
         if status == "approved":
             raise ValueError("Already approved")
-        try:
-            bcomp = ((json.loads(s["result_json"] or "{}").get("bvbrc_amr") or {}).get("comp_phenotype"))
-        except (TypeError, ValueError):
-            bcomp = None
-        has_pheno = (s["lab_phenotype"] in ("Resistant", "Susceptible")) or (bcomp in ("Resistant", "Susceptible"))
-        if not has_pheno or not s["septatype"]:
-            raise ValueError("Cannot approve without a BV-BRC ciprofloxacin phenotype (laboratory or computational) and a complete ciprotype.")
+        if not s["septatype"]:
+            raise ValueError("Cannot approve without a complete ciprotype.")
         gid = apply_approval(db, s)
         db.execute("UPDATE submissions SET status='approved', curator_note=?, decided=?, decided_by=? WHERE job_id=?",
                    (note, _now(), by or None, job_id))
