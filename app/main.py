@@ -450,7 +450,7 @@ def predict_bvbrc(m: BvbrcReq):
     finally:
         db.close()
     if ref:
-        notes.append(f"This genome is one of the reference isolates (laboratory phenotype {ref[0]}), so its call is not an independent test.")
+        notes.append(f"This genome is one of the reference isolates (laboratory phenotype {ref[0]}).")
     res["bvbrc"] = info | {"in_reference": bool(ref), "lab_phenotype": ref[0] if ref else None}
     res["warnings"] = list(res.get("warnings") or []) + notes
     return res

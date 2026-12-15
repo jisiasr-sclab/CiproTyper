@@ -270,20 +270,29 @@ def predict(species: str, habitat: str, sep: str, recn_codon: str | None = None)
                     "SELECT COUNT(*) FROM isolates WHERE species=? AND habitat=? AND septatype=? AND (lab_phenotype IS NULL OR lab_phenotype NOT IN ('Resistant','Susceptible'))",
                     (species, scope_hab, sep),
                 ).fetchone()[0]
-            out.update(call=_label(use["predicted"]), tier="database", known=True, n_isolates=n, n_resistant=r,
+            is_tie = (r == s)
+            final_call = g["call"] if is_tie else _label(use["predicted"])
+            out.update(call=final_call, tier="database", known=True, n_isolates=n, n_resistant=r,
                        n_susceptible=s, n_no_lab=n_no_lab, confidence=round(use["confidence"], 3))
             out["reference_sts"] = reference_sts(db, species, scope_hab, sep)
             out["reference_sites"] = reference_sites(db, species, scope_hab, sep)
             out["reference_countries"] = reference_countries(db, species, scope_hab, sep)
             if pooled:
                 out["tier"] = "database_other_site"
-                flags.append("Not seen for this isolation source, so the call uses isolates of this species from all sources.")
-            if n < LOW_SUPPORT:
-                flags.append(f"Only {n} reference isolate(s) carry this ciprotype, so treat the call with care.")
-            if use["confidence"] < MIXED:
+                flags.append("Not seen in this source of Isolation, so the call uses isolates of this species from all sources.")
+            iso_phrase = "isolate carries" if n == 1 else "isolates carry"
+            if is_tie:
+                msg = (f"The reference isolates with this ciprotype are mixed: {r} resistant, {s} susceptible, split evenly. "
+                       f"Therefore, the Tier 1 prediction is not applicable, and the Tier 2 prediction calls it {g['call'].lower()}.")
+                if n < LOW_SUPPORT:
+                    msg += f" However, only {n} reference {iso_phrase} this ciprotype, so treat the call with care."
+                flags.append(msg)
+            elif use["confidence"] < MIXED and n < LOW_SUPPORT:
+                flags.append(f"The reference isolates with this ciprotype are mixed ({r} resistant, {s} susceptible), and only {n} reference {iso_phrase} this ciprotype, so treat the call with care.")
+            elif use["confidence"] < MIXED:
                 flags.append(f"The reference isolates with this ciprotype are mixed: {r} resistant, {s} susceptible.")
-            if r == s:
-                flags.append("The reference isolates are split evenly, so the paper's rule calls it susceptible.")
+            elif n < LOW_SUPPORT:
+                flags.append(f"Only {n} reference {iso_phrase} this ciprotype, so treat the call with care.")
             out["grammar_agrees"] = g["call"] == out["call"]       # the page words the result differently when they differ
         else:
             n_no_lab = db.execute(
