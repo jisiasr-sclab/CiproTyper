@@ -369,7 +369,7 @@ table.rtab.cp1 td.nw{text-align:left}
   #p-home .support-institutions .support-logo{height:125px;padding:4px}
 }
 
-#cp1-static .rl.obs{color:var(--res);font-weight:800}
+#cp1-static .rl.obs{color:#1d70d6;font-weight:600}
 .qrdr-interactions .pick{margin:8px 0 16px}
 .qrdr-interactions .tetra-input{font-family:var(--mono)}
 .qrdr-interactions .tetra-order{display:block;color:var(--muted);margin-top:4px}

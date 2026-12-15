@@ -65,8 +65,22 @@ function route() {
     if (META) INIT.calc();
     return;
   }
-  window.scrollTo(0, 0);
+  const qs = new URLSearchParams(location.hash.split("?")[1] || "");
+  const sec = qs.get("s");
   if (META && !LOADED[page]) { LOADED[page] = true; (INIT[page] || (() => {}))(); }
+  if (page === "theory" && (sec === "tier1" || sec === "tier2")) {
+    const el = $("#theory-" + sec);
+    if (el) {
+      setTimeout(() => {
+        el.scrollIntoView({ behavior: "smooth", block: "center" });
+        el.style.transition = "background .3s";
+        el.style.background = "#e8f2fc";
+        setTimeout(() => { el.style.background = ""; }, 1800);
+      }, 60);
+    }
+  } else {
+    window.scrollTo(0, 0);
+  }
 }
 window.addEventListener("hashchange", route);
 /* Help menu: tap Help to show its pages (About, Theory, Documentation, API and data, References); tap a page to open it.
@@ -227,7 +241,7 @@ const CP1 = [["GyrA-83", { r: ["STY"], obs: "SY", p: ["Polar with -OH group"] },
   ["ParC-80", { r: ["STY"], obs: "S", p: ["Polar with -OH group"] }, { r: ["GALIVFWMC"], obs: "I", p: ["Hydrophobic"] }],
   ["ParC-84", { r: ["DE"], obs: "E", p: ["Negatively Charged"] }, { r: ["DEGALIVFWMC"], obs: "EV", p: ["Negatively Charged or hydrophobic"] }]];
 const CP1_EXC = "Exception: S at ParC-80 together with K at ParC-84 (the S-K pair) is counted as Resistant.";
-const CP1_NOTE = "Residues observed in our dataset are shown in bold red. The remaining ones are possible variants based on physicochemical features.";
+const CP1_NOTE = "Residues observed in our dataset are colored blue, and the remaining ones (colored black) are possible variants based on physicochemical features.";
 function cp1Static() {
   const col = c => `${c.r.map(l => `<div class="rline">${l.split("").map(a => `<span class="rl${c.obs.includes(a) ? " obs" : ""}">${a}</span>`).join(",")}</div>`).join("")}${c.p.map(t => `<div class="pline">${esc(t)}</div>`).join("")}`;
   return `<div class="scroll"><table class="rtab cp1"><tr><th>Amino acid position</th><th>Susceptible</th><th>Resistant</th></tr>${CP1.map(([pos, s, r]) =>
@@ -300,7 +314,7 @@ function whyBlock(p, showH = true) {
   const dim = x => x === "Resistant" ? "hit" : "dim";
   const why1 = mixed ? "All four residues need to be in one column of the table, because the effect of a residue depends on the others (context dependence). They are not, so checkpoint 1 is <b>inconclusive</b>. The combined checkpoint result comes from checkpoints 2 and 3."
     : `All four residues are in the ${r1.pattern === "resistant" ? "Resistant" : "Susceptible"} column${(r1.exceptions || []).length ? ", counting the S-K pair at ParC-80 and ParC-84 as an exception that is Resistant" : ""}.`;
-  const hBlock = (showH && hy) ? `<div class="crit dim"><h4><span>Combined mean hydrophobicity <span class="h-symbol">&lt;<i>H</i>&gt;</span> of the QRDR helix</span></h4>
+  const hBlock = (showH && hy) ? `<div class="crit dim"><h4><span>Combined mean hydrophobicity <span class="h-symbol"><i>&lt;H&gt;</i></span> of the QRDR helix</span></h4>
     ${hChart(hy.mean, null, hy.cutoff)}
     ${helixLines("Sample", hy)}
     <p class="small"><a class="calc-link" href="#/calc?r=${esc(res)}">How is this calculated?</a> &nbsp; <a class="calc-link" href="#/calc?r=${esc(res)}&s=cutoff">Why a cutoff of ${f3(hy.cutoff)}?</a></p></div>` : "";
@@ -313,7 +327,7 @@ function whyBlock(p, showH = true) {
   h += `<div class="crit checkpoint-rule ${dim(k.qnr.call)}"><h4>Checkpoint 3: PMQR genes ${badge(k.qnr.call, 1)}</h4>
     <p style="margin:0">${predictText(k.qnr.qnrB2 === false && k.qnr.qnrS1 === false ? "Both qnrB2 and qnrS1 are absent" : k.qnr.text)}.</p><p class="small" style="margin:6px 0 0">Susceptible: both <i>qnrB2</i> and <i>qnrS1</i> absent. Resistant: either or both present.</p></div>`;
   const combEnd = disagreement
-    ? `Although the three-checkpoint rule-based <b>Tier 2 prediction</b> suggests the isolate to be <b>${esc(c.grammar_call.toLowerCase())}</b>, we predict the isolate to be <b>${esc(p.call)}</b> based on the majority-rule <b>Tier 1 prediction</b>.`
+    ? `Although the three-checkpoint rule-based <a href="#/theory?s=tier2"><b>Tier 2</b></a> prediction suggests the isolate to be <b>${esc(c.grammar_call.toLowerCase())}</b>, we predict the isolate to be <b>${esc(p.call)}</b> based on the majority-rule <a href="#/theory?s=tier1"><b>Tier 1</b></a> prediction.`
     : `So, we predict the isolate to be <b>${esc(p.call)}</b>.`;
   const cp1Word = mixed ? "<b>inconclusive</b>" : `<b>${esc(r1.call.toLowerCase())}</b>`;
   h += `<p class="small" style="margin:10px 0 0"><b>Combined:</b> susceptible only if all the checkpoints that give a call are susceptible, resistant if any is. Here checkpoint 1 is ${cp1Word}, checkpoint 2 is ${cpWord(k.recn.call)} and checkpoint 3 is ${cpWord(k.qnr.call)}. ${combEnd}</p>`;
@@ -337,7 +351,7 @@ function renderResult(r, extra) {
     const basis = p.tier === "database" ? `This ciprotype is in <b>${fmt(p.n_isolates)}</b> reference isolates of ${spShort} (${esc(sitesTxt)})${countryTxt}.`
       : p.tier === "database_other_site" ? `Not seen for this isolation source. It is in <b>${fmt(p.n_isolates)}</b> reference isolates of ${spShort} from other sources (${esc(sitesTxt)})${countryTxt}.`
       : p.tier === "checkpoints_2_3" ? `Checkpoint 1 is <b>inconclusive</b> (see the notes below), so the call comes from checkpoints 2 and 3 only.`
-      : `New ciprotype, so the call comes from the <b>tier 2</b> prediction.`;
+      : `New ciprotype, so the call comes from the <a href="#/theory?s=tier2"><b>Tier 2</b></a> prediction.`;
     h += `<div class="verdict-row">${badge(p.call)}</div>`;
     const codon = (a && a.recN_codon) || r.recn_codon;
     if (p.septatype) h += `<div class="sep">${p.septatype.split("-").map((v, i) =>
@@ -918,23 +932,23 @@ INIT.calc = async () => {
   <div class="band"><h3>1. The hydrophobicity scale</h3>
     <p>Each amino acid has a hydrophobicity value H from the scale in the paper (the Eisenberg normalised consensus scale). Negative means hydrophilic, positive means hydrophobic.</p>
     <div class="scroll"><table class="step"><tr><th>Amino acid</th><th>Letter</th><th class="num">H</th><th>Class</th></tr>${rows.map(x => `<tr><td>${esc(x.name)}</td><td class="mono">${x.aa}</td><td class="num">${x.hydrophobicity.toFixed(2)}</td><td>${esc(x.class)}</td></tr>`).join("")}</table></div></div>
-  <div class="band"><h3>2. Calculate the QRDR helix &lt;H&gt;</h3>
-    <p>&lt;H&gt; is read over the whole quinolone resistance-determining region (QRDR) helix of both enzymes, not only over the four positions GyrA-83, GyrA-87, ParC-80 and ParC-84. The helices are fixed, and your four residues replace the marked positions:</p>
+  <div class="band"><h3>2. Calculate the QRDR helix <i>&lt;H&gt;</i></h3>
+    <p><i>&lt;H&gt;</i> is read over the whole quinolone resistance-determining region (QRDR) helix of both enzymes, not only over the four positions GyrA-83, GyrA-87, ParC-80 and ParC-84. The helices are fixed, and your four residues replace the marked positions:</p>
     <p class="formula">GyrA 82-93 &nbsp; D(S)AVY(D)TIVRMA &nbsp; 12 residues, S = GyrA-83, D = GyrA-87</p>
     <p class="formula">ParC 80-90 &nbsp; (S)ACY(E)AMVLMA &nbsp; 11 residues, S = ParC-80, E = ParC-84</p>
-    <ol class="small"><li>Add the H values of the 12 GyrA helix residues and divide by 12. That is the GyrA helix mean.</li><li>Add the H values of the 11 ParC helix residues and divide by 11. That is the ParC helix mean.</li><li>&lt;H&gt; = (GyrA helix mean + ParC helix mean) / 2.</li></ol>
+    <ol class="small"><li>Add the H values of the 12 GyrA helix residues and divide by 12. That is the GyrA helix mean.</li><li>Add the H values of the 11 ParC helix residues and divide by 11. That is the ParC helix mean.</li><li><i>&lt;H&gt;</i> = (GyrA helix mean + ParC helix mean) / 2.</li></ol>
     <p class="muted small">Type four residues in the order GyrA-83, GyrA-87, ParC-80, ParC-84. Rows in amber are those four positions.</p>
     <div class="row2"><div><label for="calc-in">Sample residues</label><input type="text" id="calc-in" maxlength="7" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${esc(start)}" class="mono-in"></div></div>
     <div id="calc-steps"></div></div>
   <div class="band" id="calc-cutoff"><h3>3. Where the cutoff comes from</h3>
-    <p><b>The cutoff is the midpoint between two reference helices.</b> The susceptible wild-type residues ${esc(wt.residues.split("").join("-"))} give a GyrA helix mean of ${f3(wt.gyr.mean)} and a ParC helix mean of ${f3(wt.parc.mean)}, so &lt;H&gt; = <b>${f3(wt.mean)}</b>. The resistant reference residues ${esc(rs.residues.split("").join("-"))} (the commonest fully changed ciprotype) give ${f3(rs.gyr.mean)} and ${f3(rs.parc.mean)}, so &lt;H&gt; = <b>${f3(rs.mean)}</b>. The midpoint is (${f3(wt.mean)} + ${f3(rs.mean)}) / 2 = <b>${f3(cut)}</b>.</p>
-    <p><b>Agreement with the paper.</b> The paper reports &lt;H&gt; of 0.27 to 0.32 for the susceptible ciprotypes (S-D-S-E, S-N-S-E, Y-D-S-E, S-Y-S-E, L-D-S-E) and 0.40 to 0.48 for the resistant ones (L-N-I-E, F-N-I-E, I-D-I-E, I-N-I-E, L-G-I-E, I-Y-I-E, F-A-I-E, L-N-I-V), with F-N-S-K an exception at 0.297. This calculation gives the same values (for example S-D-S-E ${f3(wt.mean)}, L-N-I-E ${f3(rs.mean)}). The value ${f3(cut)} lies in the gap between the two groups, above L-D-S-E (0.322) and F-D-S-E (0.327).</p>
-    <p><b>Check against the data.</b> Across the ${fmt(cs.n_isolates)} reference isolates the mean &lt;H&gt; is <b>${f3(cs.mean_resistant)}</b> for resistant and <b>${f3(cs.mean_susceptible)}</b> for susceptible isolates. The values run from ${f3(cs.range[0])} to ${f3(cs.range[1])}. The two groups differ on average, but only by a small step. Used on its own at ${f3(cut)}, &lt;H&gt; classifies ${cs.all.find(x => x.cutoff === cut).accuracy}% of the reference isolates correctly (scored on the isolates the rules were built from, so this is not a validation).</p></div>
+    <p><b>The cutoff is the midpoint between two reference helices.</b> The susceptible wild-type residues ${esc(wt.residues.split("").join("-"))} give a GyrA helix mean of ${f3(wt.gyr.mean)} and a ParC helix mean of ${f3(wt.parc.mean)}, so <i>&lt;H&gt;</i> = <b>${f3(wt.mean)}</b>. The resistant reference residues ${esc(rs.residues.split("").join("-"))} (the commonest fully changed ciprotype) give ${f3(rs.gyr.mean)} and ${f3(rs.parc.mean)}, so <i>&lt;H&gt;</i> = <b>${f3(rs.mean)}</b>. The midpoint is (${f3(wt.mean)} + ${f3(rs.mean)}) / 2 = <b>${f3(cut)}</b>.</p>
+    <p><b>Agreement with the paper.</b> The paper reports <i>&lt;H&gt;</i> of 0.27 to 0.32 for the susceptible ciprotypes (S-D-S-E, S-N-S-E, Y-D-S-E, S-Y-S-E, L-D-S-E) and 0.40 to 0.48 for the resistant ones (L-N-I-E, F-N-I-E, I-D-I-E, I-N-I-E, L-G-I-E, I-Y-I-E, F-A-I-E, L-N-I-V), with F-N-S-K an exception at 0.297. This calculation gives the same values (for example S-D-S-E ${f3(wt.mean)}, L-N-I-E ${f3(rs.mean)}). The value ${f3(cut)} lies in the gap between the two groups, above L-D-S-E (0.322) and F-D-S-E (0.327).</p>
+    <p><b>Check against the data.</b> Across the ${fmt(cs.n_isolates)} reference isolates the mean <i>&lt;H&gt;</i> is <b>${f3(cs.mean_resistant)}</b> for resistant and <b>${f3(cs.mean_susceptible)}</b> for susceptible isolates. The values run from ${f3(cs.range[0])} to ${f3(cs.range[1])}. The two groups differ on average, but only by a small step. Used on its own at ${f3(cut)}, <i>&lt;H&gt;</i> classifies ${cs.all.find(x => x.cutoff === cut).accuracy}% of the reference isolates correctly (scored on the isolates the rules were built from, so this is not a validation).</p></div>
   <div class="band"><h3>4. The checkpoints</h3>
-    <p>&lt;H&gt; is shown for your sample only. The rules that decide the call, including the checkpoint 1 table, are on the <a href="#/theory">Theory</a> page.</p>
+    <p><i>&lt;H&gt;</i> is shown for your sample only. The rules that decide the call, including the checkpoint 1 table, are on the <a href="#/theory">Theory</a> page.</p>
   </div>`;
   const htab = b => `<div class="scroll"><table class="step"><tr><th>${esc(b.gene)} helix ${b.start}-${b.end}</th><th>Residue</th><th class="num">H</th></tr>${b.values.map(x => `<tr${x.sub ? ' class="hit-row"' : ""}><td>${esc(x.position)}</td><td class="mono">${esc(x.residue)}</td><td class="num">${f2(x.h)}</td></tr>`).join("")}<tr><td colspan="2">Sum of ${b.n}</td><td class="num">${f2(b.sum)}</td></tr><tr><td colspan="2"><b>${esc(b.gene)} mean = sum / ${b.n}</b></td><td class="num"><b>${f3(b.mean)}</b></td></tr></table></div>`;
-  const side = (t, v) => `<div><h3 style="font-size:1rem">${t}</h3>${htab(v.gyr)}${htab(v.parc)}<p class="formula wrap">&lt;H&gt; = (${f3(v.gyr.mean)} + ${f3(v.parc.mean)}) / 2 = <b>${f3(v.mean)}</b></p></div>`;
+  const side = (t, v) => `<div><h3 style="font-size:1rem">${t}</h3>${htab(v.gyr)}${htab(v.parc)}<p class="formula wrap"><i>&lt;H&gt;</i> = (${f3(v.gyr.mean)} + ${f3(v.parc.mean)}) / 2 = <b>${f3(v.mean)}</b></p></div>`;
   const draw = async () => {
     const r = $("#calc-in").value.toUpperCase(), el = $("#calc-steps");
     const bad = v => v.length !== 4 || /[^ACDEFGHIKLMNPQRSTVWY]/.test(v);
@@ -942,7 +956,7 @@ INIT.calc = async () => {
     try {
       const c = await api(`/api/v1/grammar?residues=${r}`), hy = c.hydrophobicity;
       el.innerHTML = `<div class="row2">${side("Sample", hy)}</div>${hChart(hy.mean, null, hy.cutoff, { res: cs.mean_resistant, sus: cs.mean_susceptible })}
-        <p>Sample &lt;H&gt; is ${hy.side === "above" ? "above" : "at or below"} the cutoff of ${f3(hy.cutoff)}. This is shown for information only: &lt;H&gt; does not decide checkpoint 1.</p>
+        <p>Sample <i>&lt;H&gt;</i> is ${hy.side === "above" ? "above" : "at or below"} the cutoff of ${f3(hy.cutoff)}. This is shown for information only: <i>&lt;H&gt;</i> does not decide checkpoint 1.</p>
         <p><b>${c.checkpoints.residues.call ? `Checkpoint 1 says ${esc(c.checkpoints.residues.call)}.` : "Checkpoint 1 is inconclusive."}</b> ${c.checkpoints.residues.pattern ? `All four residues are in the ${c.checkpoints.residues.pattern === "resistant" ? "Resistant" : "Susceptible"} column.` : c.checkpoints.residues.call ? esc(c.checkpoints.residues.rule) + "." : "The four residues are not all in one column, so the phenotype comes from checkpoints 2 and 3."}</p>${critTable(c.positions)}`;
     } catch (e) { el.innerHTML = `<div class="err">${speciesText(e.message)}</div>`; }
   };

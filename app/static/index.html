@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Public+Sans:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/static/style.css?v=predict-submit-8">
+<link rel="stylesheet" href="/static/style.css?v=theory-tier-11">
 </head>
 <body>
 <header class="top"><div class="top-in">
@@ -231,8 +231,8 @@
     <h3>Reading a ciprotype</h3>
     <p>Read the seven entries from left to right: <b>GyrA-83, GyrA-87, ParC-80, ParC-84, RecN-346, qnrB2, qnrS1.</b> For example, in <span class="mono">L-N-I-E-L-0-0</span>, the first four letters form the tetratype, the fifth gives the RecN residue, and the two zeros indicate that both qnr markers were reported absent. A 1 indicates presence.</p>
     <h3>How CiproTyper chooses a prediction</h3>
-    <p><b>Tier 1.</b> For a known ciprotype, the reference-majority call uses matching isolates from the selected species and source. If that source has no match, CiproTyper pools matches across sources for the same species. A warning appears when fewer than five reference isolates match or the majority share is below 80%.</p>
-    <p><b>Tier 2.</b> For a ciprotype unseen in that species, the three checkpoints below determine the call. Tier 1 reports also show the checkpoint result for comparison.</p>
+    <p id="theory-tier1"><b>Tier 1.</b> For a known ciprotype, the reference-majority call uses matching isolates from the selected species and source. If that source has no match, CiproTyper pools matches across sources for the same species. A warning appears when fewer than five reference isolates match or the majority share is below 80%.</p>
+    <p id="theory-tier2"><b>Tier 2.</b> For a ciprotype unseen in that species, the three checkpoints below determine the call. Tier 1 reports also show the checkpoint result for comparison.</p>
   </div>
   <div class="band">
     <h3>The three checkpoints</h3>
@@ -240,8 +240,8 @@
     <div id="cp1-static"></div>
     <p><b>ParC exception.</b> When serine (S) at ParC-80 occurs together with lysine (K) at ParC-84, the pair counts toward the Resistant column. Checkpoint 1 gives a Resistant call if both GyrA residues also fit that column.</p>
     <p><b>2. RecN-346.</b> Leucine encoded by CTA gives Susceptible. Leucine encoded by CTG, or phenylalanine, gives Resistant. Other or unknown states are inconclusive.</p>
-    <p><b>3. qnr markers.</b> Either marker present gives Resistant. Both absent gives Susceptible.</p>
-    <p>If any checkpoint gives a Resistant result, the combined call is Resistant. Inconclusive checkpoints are skipped. If none of the evaluated checkpoints gives a Resistant result, the combined call is Susceptible. <a href="#/calc">Helix hydrophobicity</a> is shown for comparison only.</p>
+    <p><b>3. <i>qnr</i> markers (<i>qnrB2</i> and <i>qnrS1</i>).</b> Presence of either <i>qnrB2</i> or <i>qnrS1</i> gives Resistant; absence of both gives Susceptible.</p>
+    <p><b>Combined Tier 2 call.</b> Evaluated checkpoints are integrated hierarchically: any single Resistant checkpoint yields a Resistant prediction, whereas inconclusive checkpoints are excluded from the decision. A Susceptible call is assigned only when all informative checkpoints indicate Susceptible. <a href="#/calc">QRDR helix mean hydrophobicity (<i>&lt;H&gt;</i>)</a> is reported as a supplementary physicochemical descriptor and does not govern the prediction.</p>
   </div>
   <div class="band qrdr-interactions" id="t-interactions"></div>
   <template id="qrdr-panel">
@@ -448,7 +448,7 @@
 
 </main>
 
-<script src="/static/app.js?v=predict-submit-10"></script>
+<script src="/static/app.js?v=theory-tier-11"></script>
 
 <dialog id="consent" class="consent" aria-labelledby="consent-title">
   <h2 id="consent-title">Before you submit</h2>
