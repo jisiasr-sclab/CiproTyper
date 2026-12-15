@@ -1,9 +1,9 @@
 sample_id	filepath	bvbrc_genome_id	species_code	expected_ciprotype	expected_recn_codon	expected_mlst_st	expected_ciprotyper_call	expected_tier	lab_phenotype	matches_lab
-CT_ECOLI_R1	genomes/ecoli_562.28840.fna.gz	562.28840	ecoli	L-N-I-E-L-0-0	ctt	ST10	Resistant	database	Resistant	yes
-CT_ECOLI_S1	genomes/ecoli_562.7706.fna.gz	562.7706	ecoli	A-D-S-E-L-0-0	ctt	ST29	Susceptible	database	Susceptible	yes
-CT_KPNEU_R1	genomes/kpneumoniae_573.66891.fna.gz	573.66891	kpneumoniae	S-D-S-E-L-1-0	ctc	ST37	Resistant	database	Resistant	yes
-CT_KPNEU_S1	genomes/kpneumoniae_573.15550.fna.gz	573.15550	kpneumoniae	S-D-S-E-L-0-0	ctc	ST6936	Susceptible	database	Susceptible	yes
-CT_SENTE_R1	genomes/senterica_28901.24067.fna.gz	28901.24067	senterica	Y-D-S-E-L-0-1	ctg	ST96	Resistant	grammar	Resistant	yes
-CT_SENTE_S1	genomes/senterica_149539.3503.fna.gz	149539.3503	senterica	F-D-S-E-L-0-0	cta	ST11	Susceptible	database	Susceptible	yes
-CT_SSONN_R1	genomes/ssonnei_624.1885.fna.gz	624.1885	ssonnei	L-D-S-E-L-0-0	ctt	ST152	Resistant	database	Resistant	yes
-CT_SSONN_S1	genomes/ssonnei_624.1954.fna.gz	624.1954	ssonnei	S-D-S-E-F-0-0	ttt	ST152	Susceptible	database	Susceptible	yes
+CT_ECOLI_R1	genomes/ecoli_562.28840.fna.gz	562.28840	ecoli	L-N-I-E-L-0-0	ctt	ST10	Resistant	Tier 1	Resistant	yes
+CT_ECOLI_S1	genomes/ecoli_562.7706.fna.gz	562.7706	ecoli	A-D-S-E-L-0-0	ctt	ST29	Susceptible	Tier 1	Susceptible	yes
+CT_KPNEU_R1	genomes/kpneumoniae_573.66891.fna.gz	573.66891	kpneumoniae	S-D-S-E-L-1-0	ctc	ST37	Resistant	Tier 1	Resistant	yes
+CT_KPNEU_S1	genomes/kpneumoniae_573.15550.fna.gz	573.15550	kpneumoniae	S-D-S-E-L-0-0	ctc	ST6936	Susceptible	Tier 1	Susceptible	yes
+CT_SENTE_R1	genomes/senterica_28901.24067.fna.gz	28901.24067	senterica	Y-D-S-E-L-0-1	ctg	ST96	Resistant	Tier 2	Resistant	yes
+CT_SENTE_S1	genomes/senterica_149539.3503.fna.gz	149539.3503	senterica	F-D-S-E-L-0-0	cta	ST11	Susceptible	Tier 1	Susceptible	yes
+CT_SSONN_R1	genomes/ssonnei_624.1885.fna.gz	624.1885	ssonnei	L-D-S-E-L-0-0	ctt	ST152	Resistant	Tier 1	Resistant	yes
+CT_SSONN_S1	genomes/ssonnei_624.1954.fna.gz	624.1954	ssonnei	S-D-S-E-F-0-0	ttt	ST152	Susceptible	Tier 1	Susceptible	yes

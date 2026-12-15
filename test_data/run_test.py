@@ -20,6 +20,13 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 
+TIER_LABELS = {
+    "database": "Tier 1",
+    "database_other_site": "Tier 1",
+    "grammar": "Tier 2",
+    "checkpoints_2_3": "Tier 2",
+}
+
 
 def verify_checksums() -> None:
     sums_path = HERE / "SHA256SUMS"
@@ -34,7 +41,7 @@ def verify_checksums() -> None:
     print("[OK] All SHA-256 checksums verified.")
 
 
-def post_fasta(base_url: str, species: str, habitat: str, fasta_gz: Path) -> dict:
+def post_fasta(base_url: str, species: str, habitat: str, fasta_gz: Path, user_agent: str) -> dict:
     boundary = "----CiproTyperTestBoundary7e2a"
     raw_fasta = gzip.decompress(fasta_gz.read_bytes())
     parts = []
@@ -56,7 +63,7 @@ def post_fasta(base_url: str, species: str, habitat: str, fasta_gz: Path) -> dic
     req = urllib.request.Request(
         f"{base_url.rstrip('/')}/api/v1/predict",
         data=body,
-        headers={"Content-Type": f"multipart/form-data; boundary={boundary}", "User-Agent": "CiproTyper-TestRunner/1.0"},
+        headers={"Content-Type": f"multipart/form-data; boundary={boundary}", "User-Agent": user_agent},
     )
     with urllib.request.urlopen(req, timeout=180) as resp:
         return json.loads(resp.read().decode("utf-8"))
@@ -65,6 +72,7 @@ def post_fasta(base_url: str, species: str, habitat: str, fasta_gz: Path) -> dic
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--url", default="https://ciprotyper.onrender.com", help="CiproTyper server base URL")
+    ap.add_argument("--user-agent", default="CiproTyper-TestRunner/1.0", help=argparse.SUPPRESS)
     args = ap.parse_args()
 
     verify_checksums()
@@ -81,19 +89,22 @@ def main() -> None:
             total += 1
             sid = row["sample_id"]
             habitat = meta_by_id[sid]["isolation_source"]
-            res = post_fasta(args.url, row["species_code"], habitat, HERE / row["filepath"])
+            res = post_fasta(args.url, row["species_code"], habitat, HERE / row["filepath"], args.user_agent)
             pred = res.get("prediction") or {}
             an = res.get("analysis") or {}
             got_sep = res.get("septatype") or pred.get("septatype") or ""
             got_call = pred.get("call") or ""
             got_st = ((an.get("mlst") or {}).get("st")) or "NA"
+            raw_tier = pred.get("tier") or ""
+            got_tier = TIER_LABELS.get(raw_tier, raw_tier)
             ok = (
                 got_sep == row["expected_ciprotype"]
                 and got_call == row["expected_ciprotyper_call"]
                 and got_st == row["expected_mlst_st"]
+                and got_tier == row["expected_tier"]
             )
             status = "PASS" if ok else "FAIL"
-            print(f"[{status}] {sid} ({row['bvbrc_genome_id']}): ciprotype={got_sep} ST={got_st} call={got_call}")
+            print(f"[{status}] {sid} ({row['bvbrc_genome_id']}): ciprotype={got_sep} ST={got_st} call={got_call} tier={got_tier}")
             if ok:
                 passed += 1
 

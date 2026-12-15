@@ -1,9 +1,9 @@
-sample_id	filepath	bvbrc_genome_id	genome_name	species_code	species_name	isolation_source	country	collection_year	lab_phenotype	bvbrc_computational_prediction	test_case_description
-CT_ECOLI_R1	genomes/ecoli_562.28840.fna.gz	562.28840	Escherichia coli strain R0007_203	ecoli	Escherichia coli	FECAL	Tanzania	2014	Resistant	Resistant	QRDR triple mutation (GyrA-83L/87N + ParC-80I), database-matched Resistant
-CT_ECOLI_S1	genomes/ecoli_562.7706.fna.gz	562.7706	Escherichia coli strain 504180	ecoli	Escherichia coli	FECAL	India	2009	Susceptible	Susceptible	Single GyrA-83A substitution remaining phenotypically Susceptible
-CT_KPNEU_R1	genomes/kpneumoniae_573.66891.fna.gz	573.66891	Klebsiella pneumoniae KP_NORM_BLD_2011_75461	kpneumoniae	Klebsiella pneumoniae	ALL	Norway	2011	Resistant	Susceptible	Unseen PMQR-positive (qnrB2+) wild-type QRDR; CiproTyper matches Lab (Resistant) while BV-BRC computational calls Susceptible
-CT_KPNEU_S1	genomes/kpneumoniae_573.15550.fna.gz	573.15550	Klebsiella pneumoniae strain KSB1_3E	kpneumoniae	Klebsiella pneumoniae	FECAL	Australia		Susceptible	Susceptible	Wild-type QRDR and PMQR-negative (S-D-S-E-L-0-0), Susceptible
-CT_SENTE_R1	genomes/senterica_28901.24067.fna.gz	28901.24067	Salmonella enterica AUSMDU00006600	senterica	Salmonella enterica	ALL	Australia	2017	Resistant	Susceptible	Unseen PMQR-positive (qnrS1+) with GyrA-83Y and RecN-346 ctg; CiproTyper matches Lab (Resistant) while BV-BRC computational calls Susceptible
-CT_SENTE_S1	genomes/senterica_149539.3503.fna.gz	149539.3503	Salmonella enterica subsp. enterica serovar Enteritidis AUSMDU00008245	senterica	Salmonella enterica	FECAL	Australia	2017	Susceptible	Susceptible	Single GyrA-83F substitution remaining phenotypically Susceptible
-CT_SSONN_R1	genomes/ssonnei_624.1885.fna.gz	624.1885	Shigella sonnei strain 195622	ssonnei	Shigella sonnei	FECAL	United Kingdom		Resistant	Resistant	GyrA-83L Resistant isolate (ST152)
-CT_SSONN_S1	genomes/ssonnei_624.1954.fna.gz	624.1954	Shigella sonnei strain 158941	ssonnei	Shigella sonnei	FECAL	United Kingdom		Susceptible	Susceptible	RecN-346F Susceptible isolate (ST152)
+sample_id	filepath	bvbrc_genome_id	genome_name	species_code	species_name	isolation_source	country	collection_year	lab_phenotype	bvbrc_computational_prediction
+CT_ECOLI_R1	genomes/ecoli_562.28840.fna.gz	562.28840	Escherichia coli strain R0007_203	ecoli	Escherichia coli	FECAL	Tanzania	2014	Resistant	Resistant
+CT_ECOLI_S1	genomes/ecoli_562.7706.fna.gz	562.7706	Escherichia coli strain 504180	ecoli	Escherichia coli	FECAL	India	2009	Susceptible	Susceptible
+CT_KPNEU_R1	genomes/kpneumoniae_573.66891.fna.gz	573.66891	Klebsiella pneumoniae KP_NORM_BLD_2011_75461	kpneumoniae	Klebsiella pneumoniae	ALL	Norway	2011	Resistant	Susceptible
+CT_KPNEU_S1	genomes/kpneumoniae_573.15550.fna.gz	573.15550	Klebsiella pneumoniae strain KSB1_3E	kpneumoniae	Klebsiella pneumoniae	FECAL	Australia		Susceptible	Susceptible
+CT_SENTE_R1	genomes/senterica_28901.24067.fna.gz	28901.24067	Salmonella enterica AUSMDU00006600	senterica	Salmonella enterica	ALL	Australia	2017	Resistant	Susceptible
+CT_SENTE_S1	genomes/senterica_149539.3503.fna.gz	149539.3503	Salmonella enterica subsp. enterica serovar Enteritidis AUSMDU00008245	senterica	Salmonella enterica	FECAL	Australia	2017	Susceptible	Susceptible
+CT_SSONN_R1	genomes/ssonnei_624.1885.fna.gz	624.1885	Shigella sonnei strain 195622	ssonnei	Shigella sonnei	FECAL	United Kingdom		Resistant	Resistant
+CT_SSONN_S1	genomes/ssonnei_624.1954.fna.gz	624.1954	Shigella sonnei strain 158941	ssonnei	Shigella sonnei	FECAL	United Kingdom		Susceptible	Susceptible
