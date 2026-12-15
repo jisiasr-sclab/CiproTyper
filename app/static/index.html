@@ -229,7 +229,7 @@
     <h3>Reading a ciprotype</h3>
     <p>Read the seven entries from left to right: <b>GyrA-83, GyrA-87, ParC-80, ParC-84, RecN-346, qnrB2, qnrS1.</b> For example, in <span class="mono">L-N-I-E-L-0-0</span>, the first four letters form the tetratype, the fifth gives the RecN residue, and the two zeros indicate that both qnr markers were reported absent. A 1 indicates presence.</p>
     <h3>How CiproTyper chooses a prediction</h3>
-    <p id="theory-tier1"><b>Tier 1.</b> Used when a ciprotype is already present in the reference repository for the selected species. CiproTyper retrieves all matching reference isolates for the selected species and isolation source (or pools matches across all sources for that species when the source is unknown or has no direct match). Under the majority rule, the predicted phenotype is assigned as <b>Resistant</b> if more than 50% of matching laboratory-tested reference isolates are resistant; otherwise, it is predicted as <b>Susceptible</b>. A caution note is shown when fewer than five reference isolates match or when the majority share is below 80%.</p>
+    <p id="theory-tier1"><b>Tier 1.</b> Used when a ciprotype is already present in the reference repository for the selected species. CiproTyper retrieves all matching reference isolates for the selected species and isolation source (or pools matches across all sources for that species when the source is unknown or has no direct match). Under the majority rule, the predicted phenotype is assigned as <b>Resistant</b> if more than 50% of matching laboratory-tested reference isolates are resistant, and <b>Susceptible</b> if more than 50% are susceptible. In the event of an exact 50/50 tie, Tier 1 is not applicable and the prediction is assigned using the <b>Tier 2</b> three-checkpoint rules. A caution note is shown when fewer than five reference isolates match or when the majority share is below 80%.</p>
     <p id="theory-tier2"><b>Tier 2.</b> For a ciprotype unseen in that species, the three checkpoints below determine the call. Tier 1 reports also show the checkpoint result for comparison.</p>
   </div>
   <div class="band">
@@ -446,7 +446,7 @@
 
 </main>
 
-<script src="/static/app.js?v=theory-tier-11"></script>
+<script src="/static/app.js?v=theory-tier-12"></script>
 
 <dialog id="consent" class="consent" aria-labelledby="consent-title">
   <h2 id="consent-title">Before you submit</h2>

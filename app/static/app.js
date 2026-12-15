@@ -349,7 +349,7 @@ function renderResult(r, extra) {
     const spShort = speciesText(SHORT[r.species] || r.species_name || "");
     const countryTxt = !cs.length ? "" : cs.length === 1 ? `: ${esc(cs[0].country)} (${cs[0].n})` : `: ${top}${cs.length > 3 ? ` and ${cs.length - 3} other ${cs.length - 3 === 1 ? "country" : "countries"}` : ""}`;
     const basis = p.tier === "database" ? `This ciprotype is in <b>${fmt(p.n_isolates)}</b> reference isolates of ${spShort} (${esc(sitesTxt)})${countryTxt}.`
-      : p.tier === "database_other_site" ? `Not seen for this isolation source. It is in <b>${fmt(p.n_isolates)}</b> reference isolates of ${spShort} from other sources (${esc(sitesTxt)})${countryTxt}.`
+      : p.tier === "database_other_site" ? `Not seen in this source of Isolation. It is in <b>${fmt(p.n_isolates)}</b> reference isolates of ${spShort} from other sources (${esc(sitesTxt)})${countryTxt}.`
       : p.tier === "checkpoints_2_3" ? `Checkpoint 1 is <b>inconclusive</b> (see the notes below), so the call comes from checkpoints 2 and 3 only.`
       : `New ciprotype, so the call comes from the <a href="#/theory?s=tier2"><b>Tier 2</b></a> prediction.`;
     h += `<div class="verdict-row">${badge(p.call)}</div>`;
@@ -395,7 +395,6 @@ function renderResult(r, extra) {
       Object.entries(a.qnr).map(([k, x]) => `<tr><td>${predictText(k)}</td><td>${x.present ? "Present" : "Absent"}${x.source === "set by user" ? " (set by you)" : ""}</td><td>${x.identity != null ? `${x.identity}% identity, ${x.coverage}% coverage to ${predictText(x.reference)}` : "-"}</td></tr>`).join("") +
       `</table></div><p class="muted small" style="margin-top:8px">${a.input.records} sequence record(s), ${fmt(a.input.total_bp)} bp.</p></details>`;
   }
-  if (p && p.novel) h += `<div class="info">${(p.other_species || []).length ? `This ciprotype is in the reference for ${p.other_species.map(o => `${speciesText(SHORT[o.species] || o.species)} (${o.n_isolates} isolate${o.n_isolates === 1 ? "" : "s"}, ${o.n_resistant} resistant)`).join(" and ")}, but a call uses the species you chose. ` : ""}If you have the laboratory phenotype, <a href="#/submit">submit the isolate</a> so curators can add it.</div>`;
   h += (extra || "") + `<div class="actions no-print"><button class="btn line" data-act="print" type="button">Print or save as PDF</button><button class="btn line" data-act="csv" type="button">Download CSV</button><button class="btn line" data-act="json" type="button">Download JSON</button></div></div>`;
   return h;
 }
