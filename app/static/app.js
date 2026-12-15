@@ -377,8 +377,6 @@ function renderResult(r, extra) {
         h += `<details><summary>ST specific ciprofloxacin phenotype</summary><div class="scroll"><table><tr><th>ST</th><th>Isolates</th><th>Resistant</th><th>Susceptible</th><th></th></tr>${p.reference_sts.map(x => `<tr><td class="mono">${esc(x.st)}</td><td class="stat">${x.n}</td><td class="stat">${x.n_resistant}</td><td class="stat">${x.n_susceptible}</td><td>${mine && x.st === mine ? "<b>your genome</b>" : ""}</td></tr>`).join("")}</table></div>${mine && !p.reference_sts.some(x => x.st === mine) ? `<p class="muted small">Your genome (${esc(mine)}) is not one of these STs.</p>` : ""}</details>`;
       }
       if (cs.length) h += `<details><summary>Country - and source-specific</summary><div class="scroll"><table><tr><th>Country</th><th>Isolates</th><th>Source and phenotype</th></tr>${cs.map(x => `<tr><td>${esc(x.country)}</td><td class="stat">${x.n}</td><td>${Object.entries(x.site_phenotypes || {}).sort((a, b) => b[1].n - a[1].n).map(([k, v]) => { const nm = String(SITE_LC[k] || k); return `<span class="nw">${esc(nm.charAt(0).toUpperCase() + nm.slice(1))} ${v.n} (R-${v.r}, S-${v.s})</span>`; }).join(", ")}</td></tr>`).join("")}</table></div></details>`;
-    } else if (p.similar && p.similar.length) {
-      h += `<p class="muted" style="margin-top:12px">Known ciprotypes with the same GyrA/ParC residues:</p><div class="scroll"><table><tr><th>Ciprotype</th><th>Isolates</th><th>Resistant</th><th>Susceptible</th></tr>${p.similar.map(x => `<tr><td class="mono">${esc(x.septatype)}</td><td>${x.n_isolates}</td><td>${x.n_resistant}</td><td>${x.n_susceptible}</td></tr>`).join("")}</table></div>`;
     }
     h += whyBlock(p, !r._manual);
   }
